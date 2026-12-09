@@ -13,6 +13,7 @@ Fork de [FaFre/WebLibre](https://github.com/FaFre/WebLibre) con un objetivo: **u
 | v0.50.0-alpha-fork.5 | **493** | Publicada. **Primera release con todo el trabajo de IA**: merge `main` → `feature/chat-generation-detection` (`aeafcd58`) |
 | v0.50.0-alpha-fork.6 | **503** | Publicada. Mejoras UI/rendimiento + fix de integración hibernación ↔ generación (ver abajo) |
 | v0.50.0-alpha-fork.7 | **513** | Pool de procesos compartido entre sitios — fix de que la 3ª pestaña no se dibujaba — + hibernación con umbral configurable (10/30/60 min, ver abajo) |
+| v0.50.0-alpha-fork.8 | **523** | Optimizador de chats largos + guardia al cerrar una pestaña generando (ver abajo) |
 
 ## El trabajo de IA (feature/chat-generation-detection)
 
@@ -31,6 +32,12 @@ Fork de [FaFre/WebLibre](https://github.com/FaFre/WebLibre) con un objetivo: **u
 - **Sección Performance en settings.json**: `dom.image-lazy-loading.enabled` = true (lazy-load de imágenes fuera del viewport). Verificada contra Firefox (documentada desde Firefox 75). `network.prefetch-next` e HTTP/3 ya existían en el archivo y NO se duplicaron.
 - **Registro**: este archivo FORK.md + notas de release en cada prerelease del repo.
 
+## Chats largos veloces y cierre protegido (fork.8)
+
+- **Optimizador de chats (`chat_optimizer`)**: extensión integrada nueva, hermana de `chat_detector` (mismo patrón de instalación; sin puerto ni eventos a Dart, la optimización es enteramente in-page). Content script en chatgpt.com, claude.ai y gemini.google.com: a partir de 40 turnos colapsa los que quedan por encima de los 30 más recientes (`style.display=none`) e inserta un botón "Mostrar N mensajes anteriores" entre el bloque colapsado y la ventana viva. Un toque devuelve todo y desactiva el colapso por el resto de la vida de la página (nunca se re-oculta lo que el usuario pidió ver); una selección de texto activa también lo pausa. Solo DOM: no intercepta peticiones ni borra nodos — el modelo de datos del sitio nunca lo ve (lección de Omni #87). Arregla el coste de layout/paint — el jank al desplazar chats largos; el coste de re-render de React queda documentado como no tocado.
+- **Guardia al cerrar una pestaña generando**: cerrar la pestaña mata el stream a mitad de respuesta — justo lo que el keep-alive existe para proteger, y el undo de segundos no puede devolver lo que nunca se envió. La guardia vive en el contrato compartido (`close_tab_helper.dart` — la heredan filas, swipe, menú, barra inferior, quick switcher y acciones del navegador) y corre explícita en las dos rutas del grid/lista que cierran directo. Pregunta una vez, sin "no volver a preguntar": la pregunta solo vale mientras hay una respuesta en juego. Usa el mismo estado que el indicador pulsante: lo que ves es lo que protege. Flujos masivos (cerrar por host, cerrar contenedor) quedan fuera a propósito.
+- Textos junto a la guardia en los 6 idiomas del fork (mismo motivo que el tile de hibernación: el template l10n fusionado no se regenera en remoto).
+
 ## Fix de capacidad multi-pestaña (fork.7)
 
 - **Por qué solo vivían dos páginas**: con `fission.webContentIsolationStrategy` = 1 (el default de GeckoView) cada sitio distinto ocupa su **propio proceso de contenido**. En un dispositivo con la RAM ajustada, el proceso de la 3ª pestaña es donde se acaba la memoria: la pestaña abre, incluso carga, pero la superficie nunca dibuja. El pool de 8 (`dom.ipc.processCount`) solo lo reparten las páginas si están en él.
@@ -41,6 +48,6 @@ Fork de [FaFre/WebLibre](https://github.com/FaFre/WebLibre) con un objetivo: **u
 
 ## Convenios del fork
 
-- versionCode estrictamente creciente: …423 (fork.1-3, error) → 483 (fork.4) → 493 (fork.5) → 503 (fork.6) → 513 (fork.7).
+- versionCode estrictamente creciente: …423 (fork.1-3, error) → 483 (fork.4) → 493 (fork.5) → 503 (fork.6) → 513 (fork.7) → 523 (fork.8).
 - Notas de release en español en cada prerelease (el upstream no las llena).
 - El árbol de feature se mantiene siempre por delante de main; main absorbe por merge, nunca se descarta trabajo.
