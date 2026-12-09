@@ -8,6 +8,7 @@ on:
       - "feature/chat-generation-detection"
       - "feature/multi-tab-capacity"
       - "feature/ai-chat-experience"
+      - "feature/fork9-browsing-quality"
   workflow_dispatch:
     inputs:
       build_impeller:
