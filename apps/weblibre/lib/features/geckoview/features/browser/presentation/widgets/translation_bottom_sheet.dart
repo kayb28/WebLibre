@@ -249,35 +249,35 @@ class TranslationBottomSheet extends HookConsumerWidget {
 
             // Provider selector: the built-in engine (offline, whole page)
             // or the fork's DeepL extension (user's own key).
-            Row(
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Text(
                   strings.providerLabel,
                   style: Theme.of(context).textTheme.labelLarge,
                 ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: SegmentedButton<TranslationProvider>(
-                    segments: [
-                      ButtonSegment(
-                        value: TranslationProvider.builtin,
-                        label: Text(strings.providerBuiltin),
+                const SizedBox(height: 8),
+                SegmentedButton<TranslationProvider>(
+                  showSelectedIcon: false,
+                  segments: [
+                    ButtonSegment(
+                      value: TranslationProvider.builtin,
+                      label: Text(strings.providerBuiltin),
+                    ),
+                    ButtonSegment(
+                      value: TranslationProvider.deepl,
+                      label: Text(strings.providerDeepl),
+                    ),
+                  ],
+                  selected: {provider},
+                  onSelectionChanged: (selection) {
+                    unawaited(
+                      setTranslationProvider(
+                        ref.read(userDatabaseProvider),
+                        selection.first,
                       ),
-                      ButtonSegment(
-                        value: TranslationProvider.deepl,
-                        label: Text(strings.providerDeepl),
-                      ),
-                    ],
-                    selected: {provider},
-                    onSelectionChanged: (selection) {
-                      unawaited(
-                        setTranslationProvider(
-                          ref.read(userDatabaseProvider),
-                          selection.first,
-                        ),
-                      );
-                    },
-                  ),
+                    );
+                  },
                 ),
               ],
             ),
@@ -305,7 +305,7 @@ class TranslationBottomSheet extends HookConsumerWidget {
                   child: Row(
                     children: [
                       Icon(
-                        settings.hasDeeplApiKey ? Icons.key : Icons.key_off,
+                        Icons.key,
                         size: 20,
                         color: settings.hasDeeplApiKey
                             ? colorScheme.primary
