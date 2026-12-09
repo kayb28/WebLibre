@@ -1,0 +1,29 @@
+{
+  "manifest_version": 2,
+  "name": "WebLibre DeepL Translator",
+  "version": "1.0.0",
+  "description": "Translates the visible text of the page with the DeepL API, driven by the browser's translation sheet.",
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "deepl-translator@weblibre.eu"
+    }
+  },
+  "permissions": [
+    "<all_urls>",
+    "geckoViewAddons",
+    "nativeMessagingFromContent",
+    "https://api-free.deepl.com/*",
+    "https://api.deepl.com/*"
+  ],
+  "background": {
+    "scripts": ["background.js"]
+  },
+  "content_scripts": [
+    {
+      "matches": ["<all_urls>"],
+      "js": ["content.js"],
+      "run_at": "document_idle",
+      "all_frames": false
+    }
+  ]
+}

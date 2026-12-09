@@ -34,6 +34,7 @@ object WebExtensionActionsHost {
     private var actionTarget: WebExtensionActionTarget? = null
     private var chatDetectorFeature: ChatDetectorFeature? = null
     private var chatOptimizerFeature: ChatOptimizerFeature? = null
+    private var deeplTranslatorFeature: DeeplTranslatorFeature? = null
 
     /**
      * Called from `GlobalComponents.setUp` and `tearDown`, so the running
@@ -80,6 +81,11 @@ object WebExtensionActionsHost {
         // already be collapsing old turns in a backgrounded tab, which is
         // when a heavy chat keeps the whole process sluggish.
         chatOptimizerFeature = components.features.chatOptimizerFeature.also { it.start() }
+
+        // And the same for the DeepL translator: the content script's native
+        // port is how a translate command reaches its page, and the port
+        // registry must be live whenever the translation sheet sends one.
+        deeplTranslatorFeature = components.features.deeplTranslatorFeature.also { it.start() }
     }
 
     /**
@@ -101,6 +107,8 @@ object WebExtensionActionsHost {
         chatDetectorFeature = null
         chatOptimizerFeature?.stop()
         chatOptimizerFeature = null
+        deeplTranslatorFeature?.stop()
+        deeplTranslatorFeature = null
     }
 
     private fun onMainThread(block: () -> Unit) {

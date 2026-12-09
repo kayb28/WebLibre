@@ -6,6 +6,7 @@
 
 package eu.weblibre.flutter_mozilla_components
 
+import eu.weblibre.flutter_mozilla_components.api.DeeplTranslatorApiImpl
 import eu.weblibre.flutter_mozilla_components.api.GeckoBrowserApiImpl
 import eu.weblibre.flutter_mozilla_components.api.GeckoEngineSettingsApiImpl
 import eu.weblibre.flutter_mozilla_components.api.GeckoProfileApiImpl
@@ -31,6 +32,7 @@ class FlutterMozillaComponentsPlugin: FlutterPlugin, ActivityAware {
   private val browserApi = GeckoBrowserApiImpl()
   private var pointerRouter: PointerInputRouter? = null
   private val tabHibernationApi = TabHibernationApiImpl()
+  private val deeplTranslatorApi = DeeplTranslatorApiImpl()
 
   /**
    * Held so the leases this engine took — profile access, and whatever the
@@ -109,6 +111,11 @@ class FlutterMozillaComponentsPlugin: FlutterPlugin, ActivityAware {
     // resolves them per call, and answers nothing until the engine exists.
     tabHibernationApi.register(flutterPluginBinding.binaryMessenger)
 
+    // Same for the DeepL translator channel: it only routes commands to the
+    // content-script ports the feature registers, and answers a plain
+    // status until any exist.
+    deeplTranslatorApi.register(flutterPluginBinding.binaryMessenger)
+
     // Register the engine-settings API at attach time (before GeckoBrowserService
     // .initialize) so Dart can push the history-exclusion snapshot to native
     // *before* the engine starts recording restored-tab visits, closing the
@@ -129,6 +136,7 @@ class FlutterMozillaComponentsPlugin: FlutterPlugin, ActivityAware {
     pointerRouter?.dispose()
     pointerRouter = null
     tabHibernationApi.unregister()
+    deeplTranslatorApi.unregister()
     GeckoProfileApi.setUp(binding.binaryMessenger, null)
     // Before anything else: the profile-access lease and the arbiter's selection
     // and maintenance leases are all process-global and keyed on the isolate, so
