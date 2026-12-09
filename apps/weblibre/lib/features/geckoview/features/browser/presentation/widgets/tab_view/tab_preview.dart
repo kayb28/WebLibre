@@ -28,6 +28,7 @@ import 'package:weblibre/features/geckoview/domain/providers/tab_detail_state.da
 import 'package:weblibre/features/geckoview/domain/providers/tab_hibernation.dart';
 import 'package:weblibre/features/geckoview/domain/providers/tab_state.dart';
 import 'package:weblibre/features/geckoview/domain/repositories/tab.dart';
+import 'package:weblibre/features/geckoview/features/browser/presentation/utils/close_tab_helper.dart';
 import 'package:weblibre/features/geckoview/features/browser/presentation/utils/tab_close_confirmation.dart';
 import 'package:weblibre/features/geckoview/features/browser/presentation/widgets/tab_icon.dart';
 import 'package:weblibre/features/geckoview/features/browser/presentation/widgets/tab_view/tab_depth_indicator.dart';
@@ -961,6 +962,16 @@ class SingleGridTabPreview extends HookConsumerWidget {
         onDelete: () async {
           onBeforeDelete?.call();
 
+          // Ask before killing a generation in progress: the grid closes the
+          // tab directly, so the shared contract's guard has to run here too.
+          if (!await confirmCloseWhileGeneratingIfNeeded(
+            context,
+            ref.read,
+            tabId,
+          )) {
+            return;
+          }
+
           if (!await _confirmIsolatedTabCloseIfNeeded(context, ref, tabId)) {
             return;
           }
@@ -1084,6 +1095,16 @@ class SingleListTabPreview extends HookConsumerWidget {
         },
         onDelete: () async {
           onBeforeDelete?.call();
+
+          // Ask before killing a generation in progress: this list row closes
+          // the tab directly, so the shared contract's guard runs here too.
+          if (!await confirmCloseWhileGeneratingIfNeeded(
+            context,
+            ref.read,
+            tabId,
+          )) {
+            return;
+          }
 
           if (!await _confirmIsolatedTabCloseIfNeeded(context, ref, tabId)) {
             return;
