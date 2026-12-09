@@ -4,11 +4,30 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/.
  */
 
+import 'dart:async';
+
 import 'package:flutter_mozilla_components/src/pigeons/gecko.g.dart';
 
 final _apiInstance = GeckoBrowserApi();
 
 class GeckoBrowserService {
+  /// Broadcast of every Android `onTrimMemory` level the host reports.
+  ///
+  /// Each GeckoView widget constructs its own service instance, but the
+  /// signal is app-global, so the stream is static: [onTrimMemory] feeds
+  /// it before forwarding the level to the engine (which dispatches the
+  /// browser-state low-memory action and trims the icon cache). Consumers
+  /// beyond the engine — the tab-hibernation pressure sweep is one — can
+  /// subscribe without knowing which widget's channel handler fired.
+  ///
+  /// Never closed: it lives as long as the process, like the signal.
+  static final StreamController<int> _trimMemoryEvents =
+      StreamController<int>.broadcast();
+
+  /// Levels as delivered by the host, straight from
+  /// `ComponentCallbacks2` (`TRIM_MEMORY_*`).
+  static Stream<int> get trimMemoryEvents => _trimMemoryEvents.stream;
+
   final GeckoBrowserApi _api;
 
   GeckoBrowserService({GeckoBrowserApi? api}) : _api = api ?? _apiInstance;
@@ -46,6 +65,7 @@ class GeckoBrowserService {
   }
 
   Future<void> onTrimMemory(int level) {
+    _trimMemoryEvents.add(level);
     return _api.onTrimMemory(level);
   }
 
