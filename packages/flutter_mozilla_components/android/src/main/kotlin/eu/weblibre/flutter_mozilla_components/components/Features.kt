@@ -8,6 +8,7 @@ package eu.weblibre.flutter_mozilla_components.components
 
 import eu.weblibre.flutter_mozilla_components.GlobalComponents
 import eu.weblibre.flutter_mozilla_components.feature.ChatDetectorFeature
+import eu.weblibre.flutter_mozilla_components.feature.ChatOptimizerFeature
 import eu.weblibre.flutter_mozilla_components.feature.ReadabilityExtractFeature
 import eu.weblibre.flutter_mozilla_components.feature.WebExtensionToolbarFeature
 import eu.weblibre.flutter_mozilla_components.pigeons.GeckoAddonEvents
@@ -41,6 +42,12 @@ class Features(
             engine,
             store,
             GlobalComponents.chatDetectorEvents,
+        )
+    }
+
+    val chatOptimizerFeature by lazy {
+        ChatOptimizerFeature(
+            engine,
         )
     }
 }

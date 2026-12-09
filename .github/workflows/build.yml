@@ -7,6 +7,7 @@ on:
     branches:
       - "feature/chat-generation-detection"
       - "feature/multi-tab-capacity"
+      - "feature/ai-chat-experience"
   workflow_dispatch:
     inputs:
       build_impeller:

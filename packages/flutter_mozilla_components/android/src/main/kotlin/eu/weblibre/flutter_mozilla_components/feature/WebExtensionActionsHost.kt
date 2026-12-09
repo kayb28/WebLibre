@@ -33,6 +33,7 @@ object WebExtensionActionsHost {
     private var popupObserver: WebExtensionPopupObserver? = null
     private var actionTarget: WebExtensionActionTarget? = null
     private var chatDetectorFeature: ChatDetectorFeature? = null
+    private var chatOptimizerFeature: ChatOptimizerFeature? = null
 
     /**
      * Called from `GlobalComponents.setUp` and `tearDown`, so the running
@@ -74,6 +75,11 @@ object WebExtensionActionsHost {
         // background, which is exactly when a freezing process would lose a
         // streaming answer.
         chatDetectorFeature = components.features.chatDetectorFeature.also { it.start() }
+
+        // Same lifetime for the chat optimizer: its content script must
+        // already be collapsing old turns in a backgrounded tab, which is
+        // when a heavy chat keeps the whole process sluggish.
+        chatOptimizerFeature = components.features.chatOptimizerFeature.also { it.start() }
     }
 
     /**
@@ -93,6 +99,8 @@ object WebExtensionActionsHost {
         actionTarget = null
         chatDetectorFeature?.stop()
         chatDetectorFeature = null
+        chatOptimizerFeature?.stop()
+        chatOptimizerFeature = null
     }
 
     private fun onMainThread(block: () -> Unit) {
