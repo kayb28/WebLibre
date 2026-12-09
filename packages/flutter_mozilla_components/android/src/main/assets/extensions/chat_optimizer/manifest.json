@@ -1,0 +1,31 @@
+{
+  "manifest_version": 2,
+  "name": "WebLibre Chat Optimizer",
+  "version": "1.0.0",
+  "description": "Keeps long AI chats fast by collapsing turns far above the recent window, with a one-tap reveal.",
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "chat-optimizer@weblibre.eu"
+    }
+  },
+  "permissions": [
+    "geckoViewAddons"
+  ],
+  "content_scripts": [
+    {
+      "matches": [
+        "*://chatgpt.com/*",
+        "*://*.chatgpt.com/*",
+        "*://chat.openai.com/*",
+        "*://*.chat.openai.com/*",
+        "*://claude.ai/*",
+        "*://*.claude.ai/*",
+        "*://gemini.google.com/*",
+        "*://*.gemini.google.com/*"
+      ],
+      "js": ["content.js"],
+      "run_at": "document_idle",
+      "all_frames": false
+    }
+  ]
+}
