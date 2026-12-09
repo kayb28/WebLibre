@@ -807,6 +807,11 @@
                     "value": 15552000,
                     "title": "Limit maximum cookie lifetime to 180 days"
                 },
+                "network.cookie.restoreSessionCookiesAfterRestart": {
+                    "value": true,
+                    "title": "Restore session cookies after restart",
+                    "description": "Keeps logins that rely on session cookies (no expiry set) alive across browser restarts, matching desktop Firefox's behavior when it restores the session. Turn off to drop session cookies on every exit"
+                },
                 "dom.storage_access.auto_grants": {
                     "value": false,
                     "title": "Disable automatic storage access grants",
@@ -1255,6 +1260,16 @@
                     "value": 0,
                     "title": "Load all web content in the shared process pool",
                     "description": "Zero isolates nothing: every page draws from the shared pool of dom.ipc.processCount processes, so the device's RAM keeps many more tabs alive at once. One (Gecko's own default) gives each site-origin a dedicated content process, which on a memory-constrained device caps how many pages can stay rendered - past a couple of live sites the next tab opens but never draws. Two isolates only the sites Gecko considers high value, a middle ground. The Process Isolation switch can re-apply the strategy it names over this baseline"
+                }
+            }
+        },
+        "Cookies": {
+            "description": "Session cookie persistence baseline; exposed only through the Privacy group",
+            "preferences": {
+                "network.cookie.restoreSessionCookiesAfterRestart": {
+                    "value": true,
+                    "title": "Keep session cookies alive across restarts",
+                    "description": "Sites that log in with a session cookie (no expiry set) lose it on every browser restart: the tab comes back from session restore but the login does not, so the site asks again. Firefox restores these cookies together with the restored session; this baseline gives the fork the same behavior. The Privacy switch can turn it off again for a stricter session-only cookie jar"
                 }
             }
         }

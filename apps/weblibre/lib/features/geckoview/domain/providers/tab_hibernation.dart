@@ -46,6 +46,13 @@ const _sweepInterval = Duration(minutes: 1);
 /// container and with its back/forward history; the badge is dropped from
 /// the state the moment the selection changes.
 ///
+/// Beyond the clock, the sweep also runs on Android memory pressure
+/// (`onTrimMemory`): when the OS says it is about to reclaim processes,
+/// hibernating the idle background tabs first turns an abrupt
+/// content-process kill (a crash-reload for every tab that process held)
+/// into a clean suspend-and-wake, and lowers the pressure the next trim
+/// level would act on. See [_pressureThresholds].
+///
 /// Written in manual Riverpod syntax on purpose: everything around here is
 /// generated, and adding an annotated provider would need codegen for a
 /// provider whose only public surface is a Set.
@@ -67,6 +74,7 @@ class TabHibernation extends Notifier<Set<String>> {
   final _lastActive = <String, DateTime>{};
 
   StreamSubscription<TabContentState>? _contentSub;
+  StreamSubscription<int>? _trimSub;
   Timer? _sweepTimer;
   bool _sweeping = false;
 
@@ -128,20 +136,64 @@ class TabHibernation extends Notifier<Set<String>> {
       unawaited(_sweep());
     });
 
+    // Memory pressure is not on a clock; see [_pressureThresholds]. The
+    // stream is static on the service because each GeckoView widget owns
+    // its own service instance while the signal is app-global.
+    unawaited(_trimSub?.cancel());
+    _trimSub = GeckoBrowserService.trimMemoryEvents.listen(_onMemoryPressure);
+
     ref.onDispose(() {
       _sweepTimer?.cancel();
       _sweepTimer = null;
       unawaited(_contentSub?.cancel());
       _contentSub = null;
+      unawaited(_trimSub?.cancel());
+      _trimSub = null;
     });
 
     return const {};
   }
 
+  /// Android trim levels that trigger a pressure sweep, mapped to the idle
+  /// threshold they impose. `RUNNING_MODERATE` (5) and `RUNNING_LOW` (10)
+  /// relax the deadline; `RUNNING_CRITICAL` (15) and the backgrounded
+  /// levels (40/60/80) suspend every eligible background tab at once.
+  ///
+  /// `UI_HIDDEN` (20) is deliberately absent: it reports the app going to
+  /// the background, not memory pressure, and hibernating there would
+  /// reload exactly the pages the user expects to find warm on return. The
+  /// sweep's own guards still apply on every path: the selected tab, tabs
+  /// generating, crashed, initializing, playing media, and everything
+  /// native cannot suspend is never touched - and a user who turned
+  /// hibernation off keeps every tab live, even under pressure.
+  static const Map<int, Duration> _pressureThresholds = {
+    5: Duration(minutes: 5), // TRIM_MEMORY_RUNNING_MODERATE
+    10: Duration(minutes: 2), // TRIM_MEMORY_RUNNING_LOW
+    15: Duration.zero, // TRIM_MEMORY_RUNNING_CRITICAL
+    40: Duration.zero, // TRIM_MEMORY_BACKGROUND
+    60: Duration.zero, // TRIM_MEMORY_MODERATE
+    80: Duration.zero, // TRIM_MEMORY_COMPLETE
+  };
+
+  /// Reacts to an Android memory trim level with a sweep at the matching
+  /// pressure threshold.
+  void _onMemoryPressure(int level) {
+    final override = _pressureThresholds[level];
+    if (override == null) return;
+
+    unawaited(_sweep(thresholdOverride: override));
+  }
+
   /// Suspends the engine sessions of the background tabs idle past the
   /// configured threshold (see `tabHibernationThresholdProvider`) and adds
   /// the ones native actually suspended to the state.
-  Future<void> _sweep() async {
+  ///
+  /// A [thresholdOverride] from [_onMemoryPressure] replaces the configured
+  /// threshold instead of tightening it: pressure sweeps exist to act
+  /// before the OS kills content processes outright, so they carry their
+  /// own deadline - including zero, which suspends every eligible
+  /// background tab at once.
+  Future<void> _sweep({Duration? thresholdOverride}) async {
     // The method channel call is awaited; overlapping sweeps would only
     // re-send ids the guards would drop anyway.
     if (_sweeping) return;
@@ -158,11 +210,14 @@ class TabHibernation extends Notifier<Set<String>> {
       // The user-configurable idle threshold (10/30/60 minutes), read per
       // sweep so a change in settings applies on the next tick - within a
       // minute. The default while the settings stream is still loading.
-      final hibernationAfter = Duration(
-        minutes:
-            ref.read(tabHibernationThresholdProvider).value ??
-            defaultHibernationThresholdMinutes,
-      );
+      final hibernationAfter =
+          thresholdOverride ??
+          Duration(
+            minutes:
+                ref.read(tabHibernationThresholdProvider).value ??
+                defaultHibernationThresholdMinutes,
+          );
+      final pressureImmediate = hibernationAfter == Duration.zero;
 
       final now = DateTime.now();
       final candidates = <String>{};
@@ -181,7 +236,14 @@ class TabHibernation extends Notifier<Set<String>> {
         final lastActive = _lastActive[tabId];
         if (lastActive == null) {
           _lastActive[tabId] = now;
-        } else if (now.difference(lastActive) >= hibernationAfter) {
+          // Under immediate pressure a tab with no clock yet is still a
+          // candidate; the native guards drop anything without a live
+          // engine session, so this can only free real processes.
+          if (pressureImmediate) {
+            candidates.add(tabId);
+          }
+        } else if (pressureImmediate ||
+            now.difference(lastActive) >= hibernationAfter) {
           candidates.add(tabId);
         }
       }

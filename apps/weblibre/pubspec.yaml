@@ -2,7 +2,7 @@ name: weblibre
 description: "The Privacy-Focused & AI-Powered Research Browser"
 publish_to: 'none'
 resolution: workspace
-version: 0.50.0-alpha-11+52
+version: 0.50.0-alpha-12+53
 
 environment:
   sdk: '>=3.8.0 <4.0.0'
