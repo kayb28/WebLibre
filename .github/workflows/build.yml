@@ -9,6 +9,7 @@ on:
       - "feature/multi-tab-capacity"
       - "feature/ai-chat-experience"
       - "feature/fork9-browsing-quality"
+      - "feature/wallpaper-side-rail"
   workflow_dispatch:
     inputs:
       build_impeller:
