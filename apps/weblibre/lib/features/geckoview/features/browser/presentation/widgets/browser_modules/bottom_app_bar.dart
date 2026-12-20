@@ -26,6 +26,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:weblibre/core/design/wallpaper_surface.dart';
 import 'package:weblibre/core/design/window_size_class.dart';
 import 'package:weblibre/core/providers/navigation_bar.dart';
 import 'package:weblibre/features/addons/domain/providers.dart'
@@ -73,6 +74,8 @@ import 'package:weblibre/features/user/data/database/definitions.drift.dart'
     show ToolbarButtonConfig;
 import 'package:weblibre/features/user/data/models/general_settings.dart';
 import 'package:weblibre/features/user/domain/repositories/general_settings.dart';
+import 'package:weblibre/features/wallpaper/domain/providers.dart';
+import 'package:weblibre/features/wallpaper/presentation/widgets/wallpaper_backdrop.dart';
 import 'package:weblibre/features/web_search/domain/controllers/sandbox_capture_controller.dart';
 import 'package:weblibre/l10n/generated/app_localizations.dart';
 import 'package:weblibre/presentation/hooks/scroll_to_active_chip.dart';
@@ -185,22 +188,34 @@ class BrowserSideRail extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final isLeft = bar.position == TabBarPosition.left;
+
+    // On the home surface with a wallpaper set, the rail stands on the
+    // wallpaper like the rest of that surface: the image is painted behind
+    // the rail (below, after the rail is built) and this fill turns
+    // translucent so the image shows through. Anywhere else — a web page,
+    // or home without a wallpaper — the rail keeps its solid fill.
+    final wallpaper = ref.watch(resolvedHomeWallpaperProvider);
+    final showHome = ref.watch(shouldShowBrowserHomeProvider);
+    final overWallpaper = showHome && wallpaper != null;
+
     final tabBar = BrowserTabBar.fromSpec(
       bar,
       displayedSheet: null,
       railWidth: railWidth,
+      overWallpaper: overWallpaper,
     );
 
     // Tint the outer fill with the active container's surface color (same tint
     // the content and BrowserSystemBars use) so the rail's system safe-area
     // strips (status/nav bar, docked-edge notch) blend with the rail instead
     // of showing a neutral surfaceContainer gap. Falls back to surfaceContainer
-    // when no container is active.
+    // when no container is active. Over the wallpaper the same tint is laid at
+    // the wallpaper fill's alpha instead, as the one surface over the image.
     final tint = ref.watch(browserBarTintProvider);
     final tintColor = browserBarTintColor(context, tint);
 
-    return ColoredBox(
-      color: tintColor,
+    final rail = ColoredBox(
+      color: overWallpaper ? tintColor.wallpaperDense : tintColor,
       child: SafeArea(
         left: isLeft,
         right: !isLeft,
@@ -231,6 +246,19 @@ class BrowserSideRail extends ConsumerWidget {
               : tabBar,
         ),
       ),
+    );
+
+    if (!showHome || wallpaper == null) return rail;
+
+    // The backdrop lays the image out at the screen's size and this box
+    // clips its slice of it. Anchoring to the corner the rail is docked to —
+    // the screen corner this box actually touches — makes the slice the
+    // exact continuation of the home surface's own backdrop, which anchors
+    // to the opposite corner for the same reason.
+    return WallpaperBackdrop(
+      wallpaper: wallpaper,
+      screenAnchor: isLeft ? Alignment.topLeft : Alignment.topRight,
+      child: rail,
     );
   }
 
@@ -287,6 +315,16 @@ class BrowserTabBar extends HookConsumerWidget {
   /// wrappers rewrite before it reaches this widget.
   final bool suppressMainToolbar;
 
+  /// Whether this bar stands on the home wallpaper.
+  ///
+  /// Set only by [BrowserSideRail], and only while the home surface shows
+  /// with a wallpaper set: the rail paints the wallpaper behind itself and
+  /// fills itself with the translucent wallpaper fill, so this bar drops its
+  /// own opaque background — a second fill over the image would muddy both
+  /// (see `wallpaper_surface.dart`). The horizontal bars never set it: the
+  /// wallpaper belongs to the home surface, and they keep their solid fill.
+  final bool overWallpaper;
+
   const BrowserTabBar({
     super.key,
     required this.position,
@@ -300,6 +338,7 @@ class BrowserTabBar extends HookConsumerWidget {
     this.railWidth = compactRailWidth,
     this.hideMainToolbarButtonsDuplicatedInContextualToolbar = false,
     this.suppressMainToolbar = false,
+    this.overWallpaper = false,
   });
 
   /// The bar [bar] describes; see [BrowserChromeLayout].
@@ -308,6 +347,7 @@ class BrowserTabBar extends HookConsumerWidget {
     super.key,
     required this.displayedSheet,
     this.railWidth = compactRailWidth,
+    this.overWallpaper = false,
   }) : position = bar.position,
        showMainToolbar = bar.showMainToolbar,
        showContextualToolbar = bar.showContextualToolbar,
@@ -682,7 +722,11 @@ class BrowserTabBar extends HookConsumerWidget {
       quickTabSwitcherOrder: quickTabSwitcherOrder,
       displayAppBar: displayAppBar,
       displayQuickTabSwitcher: displayQuickTabSwitcher,
-      backgroundColor: effectiveContainerPalette?.surfaceColor,
+      // Over the home wallpaper the rail's own fill is the one surface over
+      // the image, so the view paints none of its own here.
+      backgroundColor: overWallpaper
+          ? Colors.transparent
+          : effectiveContainerPalette?.surfaceColor,
       title: switch (titleStyleFor(
         position: position,
         railWidth: railWidth,
