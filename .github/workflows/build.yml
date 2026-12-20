@@ -10,6 +10,7 @@ on:
       - "feature/ai-chat-experience"
       - "feature/fork9-browsing-quality"
       - "feature/wallpaper-side-rail"
+      - "feature/new-icon"
   workflow_dispatch:
     inputs:
       build_impeller:
