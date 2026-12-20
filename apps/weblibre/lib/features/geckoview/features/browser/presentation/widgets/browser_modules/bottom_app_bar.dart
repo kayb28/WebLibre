@@ -214,8 +214,22 @@ class BrowserSideRail extends ConsumerWidget {
     final tint = ref.watch(browserBarTintProvider);
     final tintColor = browserBarTintColor(context, tint);
 
+    // DIAGNOSTIC (temporary, fork.11.1): on a device the rail stayed solid
+    // black on the home surface although the home itself painted the
+    // wallpaper, and neither the wallpaper's dim nor the theme's pure-black
+    // surfaces explained it. On the home surface the fill therefore reports
+    // which state this rail resolved, instead of hiding it: transparent when
+    // the wallpaper resolved (the backdrop wrapped below paints it, with no
+    // fill of its own over it), magenta when the home shows but no wallpaper
+    // resolved here. Off the home surface the fill is unchanged.
+    final railFill = overWallpaper
+        ? Colors.transparent
+        : showHome
+        ? const Color(0xFFFF00FF)
+        : tintColor;
+
     final rail = ColoredBox(
-      color: overWallpaper ? tintColor.wallpaperDense : tintColor,
+      color: railFill,
       child: SafeArea(
         left: isLeft,
         right: !isLeft,

@@ -17,6 +17,7 @@ Fork de [FaFre/WebLibre](https://github.com/FaFre/WebLibre) con un objetivo: **u
 | v0.50.0-alpha-fork.9 | **533** | Cookies de sesión entre reinicios + hibernación por presión de memoria + traductor DeepL (ver abajo) |
 | v0.50.0-alpha-fork.10 | **543** | El riel lateral se para sobre el fondo de pantalla de la home (ver abajo) |
 | v0.50.0-alpha-fork.11 | **553** | Icono nuevo: la W de pincel dorada, la identidad de Mihonfix, en el lanzador y dentro de la app (ver abajo) |
+| (sin release) | **563** | Build diagnóstica de fork.11: en el teléfono el riel de la home quedó negro sólido pese a que la home pinta el fondo. En la home el relleno del riel reporta su estado: transparente si el fondo resolvió ahí, magenta si la home se detectó pero el fondo no. Temporal; sale con el arreglo. |
 
 ## El trabajo de IA (feature/chat-generation-detection)
 
