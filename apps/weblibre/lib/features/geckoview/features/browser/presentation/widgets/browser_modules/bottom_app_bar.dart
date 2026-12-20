@@ -214,22 +214,8 @@ class BrowserSideRail extends ConsumerWidget {
     final tint = ref.watch(browserBarTintProvider);
     final tintColor = browserBarTintColor(context, tint);
 
-    // DIAGNOSTIC (temporary, fork.11.1): on a device the rail stayed solid
-    // black on the home surface although the home itself painted the
-    // wallpaper, and neither the wallpaper's dim nor the theme's pure-black
-    // surfaces explained it. On the home surface the fill therefore reports
-    // which state this rail resolved, instead of hiding it: transparent when
-    // the wallpaper resolved (the backdrop wrapped below paints it, with no
-    // fill of its own over it), magenta when the home shows but no wallpaper
-    // resolved here. Off the home surface the fill is unchanged.
-    final railFill = overWallpaper
-        ? Colors.transparent
-        : showHome
-        ? const Color(0xFFFF00FF)
-        : tintColor;
-
     final rail = ColoredBox(
-      color: railFill,
+      color: overWallpaper ? tintColor.wallpaperDense : tintColor,
       child: SafeArea(
         left: isLeft,
         right: !isLeft,
@@ -269,10 +255,22 @@ class BrowserSideRail extends ConsumerWidget {
     // the screen corner this box actually touches — makes the slice the
     // exact continuation of the home surface's own backdrop, which anchors
     // to the opposite corner for the same reason.
-    return WallpaperBackdrop(
-      wallpaper: wallpaper,
-      screenAnchor: isLeft ? Alignment.topLeft : Alignment.topRight,
-      child: rail,
+    //
+    // The box must be bounded: the backdrop's stack expands to the biggest
+    // box it is given, and the rail's slot in the browser screen leaves the
+    // width unbounded (top and bottom pinned, one horizontal edge) — under
+    // an infinite width the stack cannot lay out, the rail paints nothing
+    // over the wallpaper state and its layer stops answering touches over
+    // the home. The home surface never hits this because its slot is filled
+    // tight. So the backdrop gets the rail's own width as a tight box, the
+    // same width the browser content was inset for.
+    return SizedBox(
+      width: railWidth,
+      child: WallpaperBackdrop(
+        wallpaper: wallpaper,
+        screenAnchor: isLeft ? Alignment.topLeft : Alignment.topRight,
+        child: rail,
+      ),
     );
   }
 
