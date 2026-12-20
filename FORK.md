@@ -16,6 +16,7 @@ Fork de [FaFre/WebLibre](https://github.com/FaFre/WebLibre) con un objetivo: **u
 | v0.50.0-alpha-fork.8 | **523** | Optimizador de chats largos + guardia al cerrar una pestaña generando (ver abajo) |
 | v0.50.0-alpha-fork.9 | **533** | Cookies de sesión entre reinicios + hibernación por presión de memoria + traductor DeepL (ver abajo) |
 | v0.50.0-alpha-fork.10 | **543** | El riel lateral se para sobre el fondo de pantalla de la home (ver abajo) |
+| v0.50.0-alpha-fork.11 | **553** | Icono nuevo: la W de pincel dorada, la identidad de Mihonfix, en el lanzador y dentro de la app (ver abajo) |
 
 ## El trabajo de IA (feature/chat-generation-detection)
 
@@ -39,6 +40,13 @@ Fork de [FaFre/WebLibre](https://github.com/FaFre/WebLibre) con un objetivo: **u
 - **Optimizador de chats (`chat_optimizer`)**: extensión integrada nueva, hermana de `chat_detector` (mismo patrón de instalación; sin puerto ni eventos a Dart, la optimización es enteramente in-page). Content script en chatgpt.com, claude.ai y gemini.google.com: a partir de 40 turnos colapsa los que quedan por encima de los 30 más recientes (`style.display=none`) e inserta un botón "Mostrar N mensajes anteriores" entre el bloque colapsado y la ventana viva. Un toque devuelve todo y desactiva el colapso por el resto de la vida de la página (nunca se re-oculta lo que el usuario pidió ver); una selección de texto activa también lo pausa. Solo DOM: no intercepta peticiones ni borra nodos — el modelo de datos del sitio nunca lo ve (lección de Omni #87). Arregla el coste de layout/paint — el jank al desplazar chats largos; el coste de re-render de React queda documentado como no tocado.
 - **Guardia al cerrar una pestaña generando**: cerrar la pestaña mata el stream a mitad de respuesta — justo lo que el keep-alive existe para proteger, y el undo de segundos no puede devolver lo que nunca se envió. La guardia vive en el contrato compartido (`close_tab_helper.dart` — la heredan filas, swipe, menú, barra inferior, quick switcher y acciones del navegador) y corre explícita en las dos rutas del grid/lista que cierran directo. Pregunta una vez, sin "no volver a preguntar": la pregunta solo vale mientras hay una respuesta en juego. Usa el mismo estado que el indicador pulsante: lo que ves es lo que protege. Flujos masivos (cerrar por host, cerrar contenedor) quedan fuera a propósito.
 - Textos junto a la guardia en los 6 idiomas del fork (mismo motivo que el tile de hibernación: el template l10n fusionado no se regenera en remoto).
+
+## Icono nuevo: la W de pincel (fork.11)
+
+- **El diseño**: la W de segmentos (violeta/amarillo/gris) se jubila. La nueva marca es una **W de trazo de pincel, caligráfica, en dorado `#E8B54A` sobre `#12141A`** — exactamente la identidad del icono de Mihonfix (su み dorado sobre el mismo fondo): las dos apps del fork se leen como familia en la pantalla de inicio.
+- **El lanzador**: maestros `assets/icon/icon.png` e `icon_alpha.png` reemplazados por la nueva marca (glifo sobre transparente, mismo encuadre que el maestro anterior) y los sets generados de **ambos** flavors (`main` y `alpha`: primer plano, monocromo y clásico en las 5 densidades) regenerados a mano con el mismo resultado que produce `flutter_launcher_icons` desde esa config (la VM de trabajo no tiene Flutter; la config queda como fuente para regenerarlos). El fondo del icono adaptativo pasa de negro puro `#FF000000` a `#FF12141A` — en `colors.xml` de ambos flavors y en las dos configs del generador (`pubspec.yaml` y `flutter_launcher_icons-alpha.yaml`).
+- **Dentro de la app**: el logo interno (la home, «Acerca de» y la página del navegador) cargaba `assets/icon/icon.svg`; ahora los tres cargan `assets/icon/icon.png`, la misma imagen maestra — el diálogo de compartir por QR ya la usaba. `icon.svg` se eliminó: quedó sin ningún uso.
+- **Cómo probar**: el icono en el lanzador se ve dorado sobre oscuro (y en monocromo con los iconos temáticos de Android); adentro, el logo de la home y el de «Acerca de» son la W dorada.
 
 ## El riel lateral sobre el fondo de pantalla (fork.10)
 
