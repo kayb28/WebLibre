@@ -20,7 +20,6 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
-import 'package:flutter_svg/svg.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:weblibre/core/design/app_colors.dart';
 import 'package:weblibre/core/design/window_size_class.dart';
@@ -274,7 +273,7 @@ class BrandHeader extends StatelessWidget {
       // the content box and its arms touch the tile edge, which reads as a
       // cropped image rather than a logo.
       child: Center(
-        child: SvgPicture.asset('assets/icon/icon.svg', width: 56, height: 56),
+        child: Image.asset('assets/icon/icon.png', width: 56, height: 56),
       ),
     );
   }

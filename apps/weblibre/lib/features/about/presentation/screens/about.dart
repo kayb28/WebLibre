@@ -19,7 +19,6 @@
  */
 import 'package:flutter/material.dart';
 import 'package:flutter_material_design_icons/flutter_material_design_icons.dart';
-import 'package:flutter_svg/svg.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:weblibre/core/branding/proxy_brands.dart';
 import 'package:weblibre/core/providers/defaults.dart';
@@ -45,7 +44,7 @@ class AboutDialogScreen extends HookConsumerWidget {
     return AboutDialog(
       applicationIcon: SizedBox.square(
         dimension: IconTheme.of(context).size,
-        child: SvgPicture.asset('assets/icon/icon.svg'),
+        child: Image.asset('assets/icon/icon.png'),
       ),
       applicationName: packageInfo.appName,
       applicationVersion: packageInfo.version,
