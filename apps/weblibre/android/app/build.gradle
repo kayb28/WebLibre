@@ -132,19 +132,19 @@ android {
     }
 
     bundle {
-        // Profiler issues require us to temporarily package native code compressed to
-        // match the previous APK packaging.
-        // https://bugzilla.mozilla.org/show_bug.cgi?id=1865634
+        // Native libs ship uncompressed: the Gecko Profiler issue that required
+        // legacy packaging (bug 1865634) was fixed in GeckoView 143 (bugs
+        // 1773313/1867280); this fork builds against GeckoView 159.
         packagingOptions {
             jniLibs {
-                it.useLegacyPackaging = true
+                it.useLegacyPackaging = false
             }
         }
     }
 
     packagingOptions {
         jniLibs {
-            useLegacyPackaging true
+            useLegacyPackaging false
         }
     }
 
