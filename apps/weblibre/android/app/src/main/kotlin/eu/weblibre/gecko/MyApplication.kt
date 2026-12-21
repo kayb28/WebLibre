@@ -32,7 +32,6 @@ import eu.weblibre.flutter_mozilla_components.MegazordSetup
 import eu.weblibre.flutter_mozilla_components.feature.SandboxCaptureFeature
 import eu.weblibre.flutter_mozilla_components.push.PushMessageScheduler
 import eu.weblibre.flutter_mozilla_components.services.StalePrivateNotification
-import eu.weblibre.flutter_mozilla_components.startup.GleanBootstrap
 import eu.weblibre.flutter_mozilla_components.startup.StartupArbiter
 import eu.weblibre.flutter_mozilla_components.startup.StartupPaths
 import java.io.File
@@ -97,19 +96,6 @@ class MyApplication : Application() {
         // The base context, which looks names up without the routing below.
         StartupArbiter.onCommitted { _, _ ->
             ActiveProfile.deleteUnscopedDatabases(baseContext)
-        }
-
-        // Glean creates its own on-disk state, so it waits behind the same gate
-        // as everything else profile-bound — even though its store is not a
-        // profile's. Initializing it from `onCreate` directly, ahead of the
-        // commitment, is what build 603 did, and 603 crashed on open; the SDK
-        // only requires the main process (guaranteed above) and a single init,
-        // which GleanBootstrap enforces itself. At commitment time no
-        // GeckoRuntime exists yet: Dart activates the profile first and the
-        // engine is created after, so the init still lands ahead of the
-        // runtime. See GleanBootstrap for the details.
-        StartupArbiter.onCommitted { _, _ ->
-            GleanBootstrap.initialize(this)
         }
     }
 
