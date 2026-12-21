@@ -16,6 +16,7 @@ import eu.weblibre.flutter_mozilla_components.pigeons.BounceTrackingProtectionMo
 import eu.weblibre.flutter_mozilla_components.pigeons.BrowserExtensionEvents
 import eu.weblibre.flutter_mozilla_components.pigeons.GeckoStateEvents
 import eu.weblibre.flutter_mozilla_components.pigeons.QueryParameterStripping
+import eu.weblibre.flutter_mozilla_components.startup.GleanBootstrap
 import eu.weblibre.flutter_mozilla_components.startup.StartupArbiter
 import mozilla.components.browser.engine.gecko.GeckoEngine
 import mozilla.components.browser.engine.gecko.fetch.GeckoViewFetchClient
@@ -160,6 +161,13 @@ object EngineProvider {
 
             val created = GeckoRuntime.create(context, builder.build())
             state = GeckoRuntimeState.Live(profileId, created)
+            // Glean goes on only now, with a live runtime: initializing the
+            // SDK before any GeckoRuntime existed crashed the app at startup
+            // (builds 603 and 633; the bisection build 643 — dependency
+            // present, call disconnected — opened fine and isolated the early
+            // call as the cause). The bootstrap guards itself to once per
+            // process, so the later Live returns above never re-run it.
+            GleanBootstrap.initialize(context)
             created
         }
     }
