@@ -1272,21 +1272,6 @@
                     "description": "Sites that log in with a session cookie (no expiry set) lose it on every browser restart: the tab comes back from session restore but the login does not, so the site asks again. Firefox restores these cookies together with the restored session; this baseline gives the fork the same behavior. The Privacy switch can turn it off again for a stricter session-only cookie jar"
                 }
             }
-        },
-        "Cache and Session History": {
-            "description": "Disk cache size and per-tab session history depth caps; no setting exposes these",
-            "preferences": {
-                "browser.cache.disk.capacity": {
-                    "value": 262144,
-                    "title": "Cap the disk cache at 256 MB",
-                    "description": "Left unset, the engine sizes the disk cache itself, and on a phone with ample free storage it can grow far beyond what repeat visits earn back. A fixed 262144 KiB (256 MB) bounds how much storage the browser accumulates while keeping recently visited pages fast to reopen"
-                },
-                "browser.sessionhistory.max_entries": {
-                    "value": 10,
-                    "title": "Keep at most 10 back/forward entries per tab",
-                    "description": "Gecko's default of 50 keeps up to fifty page states per tab in session history, each one held so Back can restore it instantly. Ten covers real back/forward navigation and hands the rest of that memory back"
-                }
-            }
         }
     }
 }
