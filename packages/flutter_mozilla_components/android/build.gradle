@@ -58,10 +58,13 @@ android {
 
     defaultConfig {
         minSdk = 24
+        // Build timestamp GleanBootstrap reports as the app build date.
+        buildConfigField "long", "BUILD_DATE_MS", "${System.currentTimeMillis()}L"
     }
 
     buildFeatures {
         viewBinding true
+        buildConfig true
     }
 
     testOptions {
@@ -109,6 +112,14 @@ project.configurations.configureEach {
 }
 
 dependencies {
+    // Glean SDK, initialized with upload disabled by GleanBootstrap: GeckoView
+    // apps that never initialize Glean leak memory through the FOG pre-init
+    // queue (bug 2083374). The version must match the glean-native capability
+    // geckoview-omni declares — for GeckoView 159.0.20261022150525 that is
+    // 70.2.1, the same version service-glean 159.0 depends on. The capability
+    // resolution above keeps the native half coming from GeckoView, so the
+    // standalone glean-native artifact never enters the graph.
+    implementation "org.mozilla.telemetry:glean:70.2.1"
     implementation "org.mozilla.components:support-utils:$mozillaComponentsVersion"
     implementation "org.mozilla.components:support-ktx:$mozillaComponentsVersion"
     implementation "org.mozilla.components:support-webextensions:$mozillaComponentsVersion"

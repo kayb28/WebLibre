@@ -32,6 +32,7 @@ import eu.weblibre.flutter_mozilla_components.MegazordSetup
 import eu.weblibre.flutter_mozilla_components.feature.SandboxCaptureFeature
 import eu.weblibre.flutter_mozilla_components.push.PushMessageScheduler
 import eu.weblibre.flutter_mozilla_components.services.StalePrivateNotification
+import eu.weblibre.flutter_mozilla_components.startup.GleanBootstrap
 import eu.weblibre.flutter_mozilla_components.startup.StartupArbiter
 import eu.weblibre.flutter_mozilla_components.startup.StartupPaths
 import java.io.File
@@ -68,6 +69,13 @@ class MyApplication : Application() {
         MegazordSetup.setupEarlyMainProcess()
 
         if (!isDefaultProcess(this)) return
+
+        // Glean, with upload disabled, before anything can create a
+        // GeckoRuntime: an app that embeds GeckoView but never initializes
+        // Glean leaks memory through Gecko's FOG pre-init queue (bug 2083374).
+        // This is the one place that is always main-process and always ahead
+        // of the runtime. See GleanBootstrap for the details.
+        GleanBootstrap.initialize(this)
 
         // Before anything can commit, because it must not need a profile: private
         // tabs never survive the process, so a private-browsing notification still
