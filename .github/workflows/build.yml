@@ -11,6 +11,7 @@ on:
       - "feature/fork9-browsing-quality"
       - "feature/wallpaper-side-rail"
       - "feature/new-icon"
+      - "feature/optimization-stage1"
   workflow_dispatch:
     inputs:
       build_impeller:
@@ -218,6 +219,56 @@ jobs:
           name: weblibre-alpha-apks
           path: apps/weblibre/build/app/outputs/apk/alpha/release/*.apk
           if-no-files-found: error
+
+      # Debug symbols live outside the APK since the stage-1 packaging
+      # slice (--obfuscate --split-debug-info); keep them to symbolicate
+      # crash reports against the exact build that produced them.
+      - name: Upload debug symbols
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: weblibre-symbols
+          path: apps/weblibre/build/symbols
+          if-no-files-found: warn
+
+      # Etapa 0 (medición): mapa de pesos del APK arm64 en el resumen del
+      # job. Solo informa: continue-on-error para que nunca rompa el gate.
+      - name: APK size breakdown (Etapa 0)
+        if: always()
+        continue-on-error: true
+        run: |
+          APK="$(find apps/weblibre/build/app/outputs/apk -type f -name '*arm64*.apk' ! -path '*Impeller*' | sort | head -n 1)"
+          if [[ -z "$APK" ]]; then
+            echo "Sin APK arm64 para medir." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          SIZE_BYTES="$(stat -c %s "$APK")"
+          {
+            echo "## Etapa 0 — mapa de pesos del APK"
+            echo ""
+            echo "APK: \`$APK\`"
+            echo "Tamaño total del archivo: **$(numfmt --to=iec "$SIZE_BYTES")** ($SIZE_BYTES bytes)"
+            echo ""
+            echo "Tamaños por entrada sin comprimir; el peso relativo entre grupos es lo que manda."
+            echo ""
+            echo "### Entradas más pesadas"
+            echo '```'
+            unzip -l "$APK" | awk 'NF>=4 && $1 ~ /^[0-9]+$/ && $4 !~ /\/$/ {print $1, $4}' | sort -rn | head -n 25 | awk '{printf "%9.2f MiB  %s\n", $1/1048576, $2}'
+            echo '```'
+            echo "### Librerías nativas (.so)"
+            echo '```'
+            unzip -l "$APK" | awk 'NF>=4 && $1 ~ /^[0-9]+$/ && $4 ~ /\.so$/ {print $1, $4}' | sort -rn | awk '{printf "%9.2f MiB  %s\n", $1/1048576, $2}'
+            echo '```'
+            echo "### DEX"
+            echo '```'
+            unzip -l "$APK" | awk 'NF>=4 && $1 ~ /^[0-9]+$/ && $4 ~ /classes[0-9]*\.dex$/ {print $1, $4}' | sort -rn | awk '{printf "%9.2f MiB  %s\n", $1/1048576, $2}'
+            echo '```'
+            echo "### Assets (entradas mayores y total)"
+            echo '```'
+            unzip -l "$APK" | awk 'NF>=4 && $1 ~ /^[0-9]+$/ && $4 ~ /^assets\// {print $1, $4}' | sort -rn | head -n 15 | awk '{printf "%9.2f MiB  %s\n", $1/1048576, $2}'
+            echo '```'
+            unzip -l "$APK" | awk 'NF>=4 && $1 ~ /^[0-9]+$/ && $4 ~ /^assets\// {s+=$1} END {printf "Total assets: %.2f MiB\n", s/1048576}'
+          } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Create github artifact release (Prerelease)
         if: steps.build-type.outputs.is_prerelease == 'true' && startsWith(github.ref, 'refs/tags/')
