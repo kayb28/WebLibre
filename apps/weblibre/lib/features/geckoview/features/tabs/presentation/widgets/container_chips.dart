@@ -30,6 +30,8 @@ import 'package:skeletonizer/skeletonizer.dart';
 import 'package:weblibre/core/logger.dart';
 import 'package:weblibre/core/providers/persisted_bool.dart';
 import 'package:weblibre/core/routing/routes.dart';
+import 'package:weblibre/domain/services/generic_website.dart';
+import 'package:weblibre/features/geckoview/domain/entities/browser_icon.dart';
 import 'package:weblibre/features/geckoview/features/browser/presentation/widgets/container_menu.dart';
 import 'package:weblibre/features/geckoview/features/tabs/data/models/container_data.dart';
 import 'package:weblibre/features/geckoview/features/tabs/domain/providers.dart';
@@ -127,7 +129,7 @@ class _ContainerChipMenu extends StatelessWidget {
   }
 }
 
-class _UnassignedContainerChip extends ConsumerWidget {
+class _UnassignedContainerChip extends HookConsumerWidget {
   final int? Function()? containerBadgeCount;
   final bool selected;
   final void Function(ContainerDataWithCount?)? onSelected;
@@ -145,25 +147,34 @@ class _UnassignedContainerChip extends ConsumerWidget {
       unassignedTabCountProvider(enabled: badgeCount == null),
     );
     final int tabCount = badgeCount ?? unassignedTabCount;
+    final singleTabIcon = useSingleTabContainerIcon(
+      ref,
+      containerId: null,
+      tabCount: tabCount,
+    );
+    final useFavicon = hasUsableSingleTabIcon(singleTabIcon);
+    final chipColor = useFavicon
+        ? singleTabIcon!.dominantColor!
+        : Theme.of(context).colorScheme.primary;
 
     return FilterChip(
-      avatar: const Icon(MdiIcons.folderHidden),
-      labelPadding: const EdgeInsets.only(left: 6),
-      label: SizedBox(
-        height: 20,
-        child: Center(
-          child: _countBadge(
-            context,
-            Theme.of(context).colorScheme.primary,
-            tabCount,
-          ),
-        ),
-      ),
-      color: WidgetStatePropertyAll(
-        _chipColor(context, Theme.of(context).colorScheme.primary, selected),
-      ),
+      avatar: useFavicon
+          ? buildSingleTabFavicon(singleTabIcon!.image)
+          : const Icon(MdiIcons.folderHidden),
+      labelPadding: useFavicon
+          ? EdgeInsets.zero
+          : const EdgeInsets.only(left: 6),
+      label: useFavicon
+          ? const SizedBox.shrink()
+          : SizedBox(
+              height: 20,
+              child: Center(
+                child: _countBadge(context, chipColor, tabCount),
+              ),
+            ),
+      color: WidgetStatePropertyAll(_chipColor(context, chipColor, selected)),
       selected: selected,
-      side: _chipSide(context, Theme.of(context).colorScheme.primary, selected),
+      side: _chipSide(context, chipColor, selected),
       showCheckmark: false,
       onSelected: (value) {
         if (value) {
@@ -399,6 +410,79 @@ class ContainerChips extends HookConsumerWidget {
       matchSortedContainersWithCountProvider(searchText),
     );
 
+    final singleTabUrls = <String, Uri>{};
+    final containersList = containersAsync.value;
+    if (containersList != null) {
+      for (final container in containersList) {
+        final effectiveCount =
+            containerBadgeCount?.call(container) ?? container.tabCount;
+        if (effectiveCount != 1) continue;
+        final singleUrl = ref.watch(
+          watchContainerTabsDataProvider(container.id).select((tabsAsync) {
+            final tabs = tabsAsync.value;
+            if (tabs == null || tabs.length != 1) return null;
+            return tabs.first.url;
+          }),
+        );
+        if (singleUrl != null) {
+          singleTabUrls[container.id] = singleUrl;
+        }
+      }
+    }
+
+    final singleTabIconsState = useState<Map<String, BrowserIcon?>>(const {});
+    final singleTabResolvedUrlsRef = useRef<Map<String, Uri>>({});
+    final singleTabUrlEntries = singleTabUrls.entries.toList()
+      ..sort((a, b) => a.key.compareTo(b.key));
+    final singleTabUrlsKey = singleTabUrlEntries
+        .map((e) => '${e.key}=${e.value}')
+        .join('|');
+
+    useEffect(() {
+      var cancelled = false;
+      final prevUrls = singleTabResolvedUrlsRef.value;
+      final prevIcons = singleTabIconsState.value;
+      final nextIcons = <String, BrowserIcon?>{};
+      final toFetch = <String, Uri>{};
+
+      for (final entry in singleTabUrlEntries) {
+        if (prevUrls[entry.key] == entry.value &&
+            prevIcons.containsKey(entry.key)) {
+          nextIcons[entry.key] = prevIcons[entry.key];
+        } else {
+          toFetch[entry.key] = entry.value;
+        }
+      }
+
+      if (toFetch.isEmpty) {
+        if (nextIcons.length != prevIcons.length ||
+            !mapEquals(nextIcons, prevIcons)) {
+          singleTabResolvedUrlsRef.value = Map.of(singleTabUrls);
+          singleTabIconsState.value = nextIcons;
+        }
+        return null;
+      }
+
+      () async {
+        final service = ref.read(genericWebsiteServiceProvider.notifier);
+        final fetched = <String, BrowserIcon?>{};
+        for (final entry in toFetch.entries) {
+          final icon = await service.getCachedIcon(entry.value);
+          if (cancelled) return;
+          fetched[entry.key] = hasUsableSingleTabIcon(icon) ? icon : null;
+        }
+        if (cancelled) return;
+        singleTabResolvedUrlsRef.value = Map.of(singleTabUrls);
+        singleTabIconsState.value = {...nextIcons, ...fetched};
+      }();
+
+      return () {
+        cancelled = true;
+      };
+    }, [singleTabUrlsKey]);
+
+    final singleTabIcons = singleTabIconsState.value;
+
     useEffect(() {
       final selectedId = selectedContainer?.id;
       if (selectedId == null || isUserScrolling.value) {
@@ -512,26 +596,60 @@ class ContainerChips extends HookConsumerWidget {
                         cacheExtent: 500,
                         itemId: (container) => container.id,
                         decoration: SelectableChipDecoration(
-                          color: (container, isSelected) => _chipColor(
-                            context,
-                            container.color,
-                            isSelected,
-                            useCustomColor: container.metadata.useCustomColor,
-                          ),
-                          side: (container, isSelected) => _chipSide(
-                            context,
-                            container.color,
-                            isSelected,
-                            useCustomColor: container.metadata.useCustomColor,
-                          ),
+                          color: (container, isSelected) {
+                            final singleTabIcon = singleTabUrls.containsKey(
+                              container.id,
+                            )
+                                ? singleTabIcons[container.id]
+                                : null;
+                            final useFavicon = hasUsableSingleTabIcon(
+                              singleTabIcon,
+                            );
+                            return _chipColor(
+                              context,
+                              useFavicon
+                                  ? singleTabIcon!.dominantColor!
+                                  : container.color,
+                              isSelected,
+                              useCustomColor: useFavicon
+                                  ? false
+                                  : container.metadata.useCustomColor,
+                            );
+                          },
+                          side: (container, isSelected) {
+                            final singleTabIcon = singleTabUrls.containsKey(
+                              container.id,
+                            )
+                                ? singleTabIcons[container.id]
+                                : null;
+                            final useFavicon = hasUsableSingleTabIcon(
+                              singleTabIcon,
+                            );
+                            return _chipSide(
+                              context,
+                              useFavicon
+                                  ? singleTabIcon!.dominantColor!
+                                  : container.color,
+                              isSelected,
+                              useCustomColor: useFavicon
+                                  ? false
+                                  : container.metadata.useCustomColor,
+                            );
+                          },
                         ),
                         itemAvatar: (container) {
                           final isSelected =
                               selectedContainer?.id == container.id;
+                          final singleTabIcon = singleTabUrls.containsKey(
+                            container.id,
+                          )
+                              ? singleTabIcons[container.id]
+                              : null;
                           return buildContainerChipAvatar(
                             context,
                             container,
                             isSelected,
+                            singleTabIcon: singleTabIcon,
                           );
                         },
                         selectedBorderColor: Theme.of(
@@ -543,11 +661,24 @@ class ContainerChips extends HookConsumerWidget {
                           final count =
                               containerBadgeCount?.call(container) ??
                               container.tabCount;
+                          final singleTabIcon = singleTabUrls.containsKey(
+                            container.id,
+                          )
+                              ? singleTabIcons[container.id]
+                              : null;
+                          final useFavicon = hasUsableSingleTabIcon(
+                            singleTabIcon,
+                          );
                           return buildContainerChipLabel(
                             context,
                             container,
                             isSelected,
-                            trailing: count != null && count > 0
+                            overrideColor: useFavicon
+                                ? singleTabIcon!.dominantColor
+                                : null,
+                            overrideUseCustomColor: false,
+                            trailing:
+                                (!useFavicon && count != null && count > 0)
                                 ? _countBadge(
                                     context,
                                     container.color,

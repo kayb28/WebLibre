@@ -24,6 +24,7 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:weblibre/core/routing/routes.dart';
 import 'package:weblibre/features/geckoview/features/tabs/data/models/container_data.dart';
 import 'package:weblibre/features/geckoview/features/tabs/domain/entities/container_selection_result.dart';
+import 'package:weblibre/features/geckoview/features/tabs/domain/providers.dart';
 import 'package:weblibre/features/geckoview/features/tabs/domain/providers/selected_container.dart';
 import 'package:weblibre/features/geckoview/features/tabs/presentation/widgets/container_chip_content.dart';
 import 'package:weblibre/features/geckoview/features/tabs/utils/container_colors.dart';
@@ -34,7 +35,7 @@ import 'package:weblibre/l10n/generated/app_localizations.dart';
 /// container (or "unassigned" if none selected) without counts.
 /// Tapping opens the container selection screen.
 /// Long pressing opens the edit screen for the selected container.
-class CompactContainerSelector extends ConsumerWidget {
+class CompactContainerSelector extends HookConsumerWidget {
   final ContainerData? selectedContainer;
   final Future<void> Function(ContainerSelectionResult selection)?
   onSelectionChanged;
@@ -63,12 +64,27 @@ class CompactContainerSelector extends ConsumerWidget {
     final l10n = AppLocalizations.of(context);
     final colorScheme = Theme.of(context).colorScheme;
     final isSelected = selectedContainer != null;
-    final accentColor = selectedContainer?.color ?? colorScheme.primary;
+    final tabCount = ref.watch(
+      watchContainerTabsDataProvider(
+        selectedContainer?.id,
+      ).select((tabsAsync) => tabsAsync.value?.length ?? 0),
+    );
+    final singleTabIcon = useSingleTabContainerIcon(
+      ref,
+      containerId: selectedContainer?.id,
+      tabCount: tabCount,
+    );
+    final useFavicon = hasUsableSingleTabIcon(singleTabIcon);
+    final accentColor = useFavicon
+        ? singleTabIcon!.dominantColor!
+        : (selectedContainer?.color ?? colorScheme.primary);
     final showSelectedHighlight = isSelected && emphasizeSelection;
     final palette = ContainerColors.palette(
       context,
       accentColor,
-      useCustomColor: selectedContainer?.metadata.useCustomColor ?? false,
+      useCustomColor: useFavicon
+          ? false
+          : (selectedContainer?.metadata.useCustomColor ?? false),
     );
 
     // While containers are hidden only the way out is offered: tapping leaves
@@ -84,28 +100,37 @@ class CompactContainerSelector extends ConsumerWidget {
             }
           : null,
       child: FilterChip(
-        avatar: isSelected
-            ? buildContainerChipAvatar(
-                context,
-                selectedContainer!,
-                showSelectedHighlight,
-              )
-            : null,
+        avatar: useFavicon
+            ? buildSingleTabFavicon(singleTabIcon!.image)
+            : (isSelected
+                  ? buildContainerChipAvatar(
+                      context,
+                      selectedContainer!,
+                      showSelectedHighlight,
+                    )
+                  : null),
         label: isSelected
             ? buildContainerChipLabel(
                 context,
                 selectedContainer!,
                 showSelectedHighlight,
+                overrideColor: useFavicon ? singleTabIcon!.dominantColor : null,
+                overrideUseCustomColor: false,
               )
-            : Text(l10n.tabs_unassignedTitle),
+            : Text(
+                l10n.tabs_unassignedTitle,
+                style: useFavicon
+                    ? TextStyle(color: palette.foregroundColor)
+                    : null,
+              ),
         color: WidgetStatePropertyAll(
-          isSelected
+          isSelected || useFavicon
               ? (showSelectedHighlight
                     ? palette.selectedBackgroundColor
                     : palette.backgroundColor)
               : colorScheme.surfaceContainer,
         ),
-        side: isSelected
+        side: isSelected || useFavicon
             ? (showSelectedHighlight
                   ? palette.selectedBorderSide
                   : palette.borderSide)

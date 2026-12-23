@@ -31,6 +31,7 @@ import 'package:weblibre/features/geckoview/features/tabs/domain/entities/contai
 import 'package:weblibre/features/geckoview/features/tabs/domain/providers.dart';
 import 'package:weblibre/features/geckoview/features/tabs/domain/providers/selected_container.dart';
 import 'package:weblibre/features/geckoview/features/tabs/domain/repositories/container.dart';
+import 'package:weblibre/features/geckoview/features/tabs/presentation/widgets/container_chip_content.dart';
 import 'package:weblibre/features/geckoview/features/tabs/presentation/widgets/container_title.dart';
 import 'package:weblibre/features/geckoview/features/tabs/utils/container_colors.dart';
 import 'package:weblibre/features/geckoview/features/tabs/utils/container_icons.dart';
@@ -136,7 +137,7 @@ class ContainerSelectionScreen extends HookConsumerWidget {
   }
 }
 
-class _UnassignedSelectionCard extends StatelessWidget {
+class _UnassignedSelectionCard extends HookConsumerWidget {
   const _UnassignedSelectionCard({
     required this.isSelected,
     required this.onTap,
@@ -146,10 +147,21 @@ class _UnassignedSelectionCard extends StatelessWidget {
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
     final colorScheme = Theme.of(context).colorScheme;
-    final accentColor = colorScheme.primary;
+    final unassignedTabCount = ref.watch(
+      unassignedTabCountProvider(enabled: true),
+    );
+    final singleTabIcon = useSingleTabContainerIcon(
+      ref,
+      containerId: null,
+      tabCount: unassignedTabCount,
+    );
+    final useFavicon = hasUsableSingleTabIcon(singleTabIcon);
+    final accentColor = useFavicon
+        ? singleTabIcon!.dominantColor!
+        : colorScheme.primary;
     final palette = ContainerColors.palette(context, accentColor);
 
     return AnimatedContainer(
@@ -177,9 +189,15 @@ class _UnassignedSelectionCard extends StatelessWidget {
               children: [
                 CircleAvatar(
                   radius: 22,
-                  backgroundColor: colorScheme.surfaceContainerHighest,
-                  foregroundColor: colorScheme.onSurfaceVariant,
-                  child: const Icon(MdiIcons.folderHidden, size: 22),
+                  backgroundColor: useFavicon
+                      ? palette.avatarBackgroundColor
+                      : colorScheme.surfaceContainerHighest,
+                  foregroundColor: useFavicon
+                      ? palette.avatarForegroundColor
+                      : colorScheme.onSurfaceVariant,
+                  child: useFavicon
+                      ? buildSingleTabFavicon(singleTabIcon!.image, size: 22)
+                      : const Icon(MdiIcons.folderHidden, size: 22),
                 ),
                 const SizedBox(width: 16),
                 Expanded(
@@ -226,7 +244,7 @@ class _UnassignedSelectionCard extends StatelessWidget {
   }
 }
 
-class _SelectionContainerCard extends ConsumerWidget {
+class _SelectionContainerCard extends HookConsumerWidget {
   const _SelectionContainerCard({
     required this.container,
     required this.isSelected,
@@ -242,12 +260,17 @@ class _SelectionContainerCard extends ConsumerWidget {
     final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
-    final containerColor = container.color;
     final tabCount = container.tabCount ?? 0;
+    final singleTabIcon = useSingleTabContainerIcon(
+      ref,
+      containerId: container.id,
+      tabCount: tabCount,
+    );
+    final useFavicon = hasUsableSingleTabIcon(singleTabIcon);
     final palette = ContainerColors.palette(
       context,
-      containerColor,
-      useCustomColor: container.metadata.useCustomColor,
+      useFavicon ? singleTabIcon!.dominantColor! : container.color,
+      useCustomColor: useFavicon ? false : container.metadata.useCustomColor,
     );
 
     final proxyOptions = ref.watch(proxyConnectionOptionsProvider);
@@ -286,10 +309,15 @@ class _SelectionContainerCard extends ConsumerWidget {
                       radius: 22,
                       backgroundColor: palette.avatarBackgroundColor,
                       foregroundColor: palette.avatarForegroundColor,
-                      child: Icon(
-                        resolveContainerIcon(container.metadata.iconData),
-                        size: 22,
-                      ),
+                      child: useFavicon
+                          ? buildSingleTabFavicon(
+                              singleTabIcon!.image,
+                              size: 22,
+                            )
+                          : Icon(
+                              resolveContainerIcon(container.metadata.iconData),
+                              size: 22,
+                            ),
                     ),
                     const SizedBox(width: 16),
                     Expanded(
