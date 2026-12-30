@@ -9,10 +9,17 @@
 // command that started the translation, through the content script, and
 // straight into this one fetch. Nothing is stored.
 
+// A hung request must surface as a failure the content script can
+// retry, not as a translation that never finishes.
+const FETCH_TIMEOUT_MS = 20000;
+
 browser.runtime.onMessage.addListener((message) => {
   if (!message || message.type !== "deepl-fetch" || !message.url) {
     return undefined;
   }
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
 
   return fetch(message.url, {
     method: "POST",
@@ -21,6 +28,7 @@ browser.runtime.onMessage.addListener((message) => {
       Authorization: "DeepL-Auth-Key " + String(message.key || ""),
     },
     body: JSON.stringify(message.body),
+    signal: controller.signal,
   })
     .then(async (res) => {
       let json = null;
@@ -31,5 +39,6 @@ browser.runtime.onMessage.addListener((message) => {
       }
       return { ok: res.ok, status: res.status, json: json };
     })
-    .catch((e) => ({ ok: false, status: 0, json: null, message: String(e) }));
+    .catch((e) => ({ ok: false, status: 0, json: null, message: String(e) }))
+    .finally(() => clearTimeout(timer));
 });

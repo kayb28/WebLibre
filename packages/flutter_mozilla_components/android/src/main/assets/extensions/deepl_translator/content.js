@@ -9,7 +9,10 @@
 //   translate  - walk the page's visible text nodes, send them to the
 //                DeepL API in batches (through the background fetch
 //                relay), and swap each node's text for its translation,
-//                keeping the originals in memory.
+//                keeping the originals in memory. Identical texts are
+//                sent once. A batch that fails after retries stays
+//                untranslated; batches already applied are kept, never
+//                reverted.
 //   restore    - swap the originals back.
 //
 // Scope is deliberately narrow and DOM-level, mirroring the lessons the
@@ -46,6 +49,12 @@ const CHAR_BUDGET = 60000;
 // 128 KiB body limit with headroom for JSON overhead.
 const BATCH_ITEMS = 30;
 const BATCH_CHARS = 25000;
+
+// Per-batch resilience: transient failures (network, timeout, 429, 5xx)
+// are retried with backoff; a batch is never waited on forever.
+const BATCH_MAX_RETRIES = 2;
+const RETRY_DELAYS_MS = [1000, 3000];
+const BATCH_TIMEOUT_MS = 30000;
 
 // Elements whose text is not prose. Code especially: AI-chat answers
 // are full of it, and translating code breaks it.
@@ -157,25 +166,87 @@ function collectNodes() {
   return { nodes: nodes, capped: false };
 }
 
-// Split the node list into batches that respect both limits.
-function batchesOf(nodes) {
+// Split a list of (already trimmed) texts into batches that respect
+// both limits.
+function batchesOfTexts(texts) {
   const batches = [];
   let current = [];
   let chars = 0;
-  for (const node of nodes) {
-    const length = node.nodeValue.trim().length;
-    if (current.length >= BATCH_ITEMS || (current.length > 0 && chars + length > BATCH_CHARS)) {
+  for (const text of texts) {
+    if (current.length >= BATCH_ITEMS || (current.length > 0 && chars + text.length > BATCH_CHARS)) {
       batches.push(current);
       current = [];
       chars = 0;
     }
-    current.push(node);
-    chars += length;
+    current.push(text);
+    chars += text.length;
   }
   if (current.length > 0) {
     batches.push(current);
   }
   return batches;
+}
+
+function sleep(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+// Terminal errors fail identically for every later batch, so retrying
+// them - or sending the remaining batches at all - only burns quota.
+function isTerminalStatus(status) {
+  return status === 401 || status === 403 || status === 456;
+}
+
+function errorKind(status) {
+  return status === 403 || status === 401 ? "auth" : status === 456 ? "quota" : "api";
+}
+
+// One relay request with a hard timeout, so a hung background fetch can
+// never stall the whole page translation.
+function fetchBatch(url, apiKey, body) {
+  let timer = null;
+  const timeout = new Promise((resolve) => {
+    timer = setTimeout(
+      () => resolve({ ok: false, status: 0, json: null, message: "timeout" }),
+      BATCH_TIMEOUT_MS
+    );
+  });
+  const request = browser.runtime
+    .sendMessage({ type: "deepl-fetch", url: url, key: apiKey, body: body })
+    .catch((e) => ({ ok: false, status: 0, json: null, message: String(e) }));
+  return Promise.race([request, timeout]).finally(() => clearTimeout(timer));
+}
+
+// Send one batch, retrying transient failures with backoff. Returns
+// { translations } on success or { error: { status, detail } } once the
+// retries are exhausted (or immediately, for a terminal status).
+async function translateBatch(url, apiKey, body) {
+  let lastError = { status: 0, detail: "" };
+  for (let attempt = 0; attempt <= BATCH_MAX_RETRIES; attempt++) {
+    if (attempt > 0) {
+      await sleep(RETRY_DELAYS_MS[attempt - 1]);
+    }
+    const res = await fetchBatch(url, apiKey, body);
+    const translations =
+      res && res.ok && res.json && Array.isArray(res.json.translations)
+        ? res.json.translations
+        : null;
+    if (translations) {
+      return { translations: translations };
+    }
+    const status = res ? res.status : 0;
+    const detail =
+      res && res.json && res.json.message
+        ? String(res.json.message)
+        : res && res.message
+          ? String(res.message)
+          : "";
+    lastError = { status: status, detail: detail };
+    if (isTerminalStatus(status)) {
+      break;
+    }
+  }
+  return { error: lastError };
 }
 
 function restore(silent) {
@@ -243,71 +314,86 @@ async function translate(command) {
   originals = nodes.map((node) => ({ node: node, value: node.nodeValue }));
   send({ type: "start", count: nodes.length });
 
+  // Deduplicate: a text that appears in several nodes is sent once and
+  // its translation applied to every node carrying it.
+  const nodesByText = new Map();
+  for (const node of nodes) {
+    const text = node.nodeValue.trim();
+    if (!nodesByText.has(text)) {
+      nodesByText.set(text, []);
+    }
+    nodesByText.get(text).push(node);
+  }
+  const uniqueTexts = Array.from(nodesByText.keys());
+
   let done = 0;
+  let failed = 0;
   try {
-    for (const batch of batchesOf(nodes)) {
-      const texts = batch.map((node) => node.nodeValue.trim());
-      const body = { text: texts, target_lang: target };
+    for (const batch of batchesOfTexts(uniqueTexts)) {
+      const body = { text: batch, target_lang: target };
       if (source) {
         body.source_lang = source;
       }
 
-      const res = await browser.runtime.sendMessage({
-        type: "deepl-fetch",
-        url: base + "/v2/translate",
-        key: apiKey,
-        body: body,
-      });
+      const result = await translateBatch(base + "/v2/translate", apiKey, body);
 
-      const translations =
-        res && res.ok && res.json && Array.isArray(res.json.translations)
-          ? res.json.translations
-          : null;
-
-      if (!translations) {
-        const status = res ? res.status : 0;
-        const detail =
-          res && res.json && res.json.message
-            ? String(res.json.message)
-            : res && res.message
-              ? String(res.message)
-              : "";
-        for (const entry of originals) {
-          if (entry.node.isConnected) {
-            entry.node.nodeValue = entry.value;
+      if (result.error) {
+        failed += batch.reduce(
+          (count, text) => count + nodesByText.get(text).length,
+          0
+        );
+        if (isTerminalStatus(result.error.status)) {
+          // Keep whatever was already applied; only report the error.
+          busy = false;
+          translated = done > 0;
+          if (!translated) {
+            originals = [];
           }
+          send({
+            type: "error",
+            error: errorKind(result.error.status),
+            message: result.error.detail || "HTTP " + String(result.error.status),
+          });
+          return;
         }
-        originals = [];
-        busy = false;
-        send({
-          type: "error",
-          error: status === 403 || status === 401 ? "auth" : status === 456 ? "quota" : "api",
-          message: detail || "HTTP " + String(status),
-        });
-        return;
+        // Partial application: this batch stays untranslated and the
+        // remaining batches still run.
+        continue;
       }
 
       for (let i = 0; i < batch.length; i++) {
-        const t = translations[i];
+        const t = result.translations[i];
+        const carriers = nodesByText.get(batch[i]);
         if (t && typeof t.text === "string") {
-          batch[i].nodeValue = t.text;
+          for (const node of carriers) {
+            node.nodeValue = t.text;
+          }
+          done += carriers.length;
+        } else {
+          failed += carriers.length;
         }
       }
-      done += batch.length;
       send({ type: "progress", done: done, total: nodes.length });
     }
 
     busy = false;
-    translated = true;
-    send({ type: "done", translated: nodes.length, capped: collected.capped });
-  } catch (e) {
-    for (const entry of originals) {
-      if (entry.node.isConnected) {
-        entry.node.nodeValue = entry.value;
-      }
+    translated = done > 0;
+    if (!translated) {
+      originals = [];
     }
-    originals = [];
+    const doneMessage = { type: "done", translated: done, capped: collected.capped };
+    if (failed > 0) {
+      doneMessage.failed = failed;
+      doneMessage.partial = true;
+    }
+    send(doneMessage);
+  } catch (e) {
+    // Keep whatever was already applied instead of reverting the page.
     busy = false;
+    translated = done > 0;
+    if (!translated) {
+      originals = [];
+    }
     send({ type: "error", error: "js", message: String(e && e.message ? e.message : e) });
   }
 }
