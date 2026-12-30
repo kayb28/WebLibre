@@ -38,6 +38,7 @@ import 'package:weblibre/domain/entities/equatable_image.dart';
 import 'package:weblibre/features/geckoview/domain/entities/states/find_result.dart';
 import 'package:weblibre/features/geckoview/domain/entities/states/history.dart';
 import 'package:weblibre/features/geckoview/domain/entities/states/translation.dart';
+import 'package:weblibre/features/geckoview/domain/providers/selected_tab.dart';
 
 part 'tab_detail_state.g.dart';
 
@@ -72,8 +73,18 @@ int tabProgress(Ref ref, String? tabId) {
 
 /// Page screenshots per tab. Refreshed on a 10s timer for the selected tab and
 /// consumed only by the tab tray previews.
+///
+/// Decoded screenshots are the one unbounded memory sink in this file, so
+/// the map is capped by total decoded bytes ([maxThumbnailBytes]): past
+/// the cap, the least recently updated thumbnails are evicted - except
+/// the selected tab's, which is never evicted. Eviction only drops this
+/// map's reference; a shared image stays alive for its other holders and
+/// is disposed by [EquatableImage]'s finalizer once unreachable.
 @Riverpod(keepAlive: true)
 class TabThumbnails extends _$TabThumbnails {
+  /// Total decoded-byte budget across all tab thumbnails (32 MB).
+  static const int maxThumbnailBytes = 32 * 1024 * 1024;
+
   @override
   Map<String, EquatableImage> build() => const {};
 
@@ -91,7 +102,51 @@ class TabThumbnails extends _$TabThumbnails {
       return;
     }
 
-    state = {...state}..[tabId] = thumbnail;
+    // Re-insert at the end: map order doubles as LRU order, oldest first.
+    final next = {...state}
+      ..remove(tabId)
+      ..[tabId] = thumbnail;
+    state = _evictToBudget(
+      next,
+      protectedTabIds: {tabId, ref.read(selectedTabProvider)},
+    );
+  }
+
+  Map<String, EquatableImage> _evictToBudget(
+    Map<String, EquatableImage> thumbnails, {
+    required Set<String?> protectedTabIds,
+  }) {
+    var totalBytes = 0;
+    for (final thumbnail in thumbnails.values) {
+      totalBytes += _decodedBytes(thumbnail);
+    }
+
+    if (totalBytes <= maxThumbnailBytes) {
+      return thumbnails;
+    }
+
+    final evicted = {...thumbnails};
+    for (final entry in thumbnails.entries) {
+      if (totalBytes <= maxThumbnailBytes) {
+        break;
+      }
+      if (protectedTabIds.contains(entry.key)) {
+        continue;
+      }
+      evicted.remove(entry.key);
+      totalBytes -= _decodedBytes(entry.value);
+    }
+    return evicted;
+  }
+
+  static int _decodedBytes(EquatableImage thumbnail) {
+    final image = thumbnail.value;
+    if (image == null) {
+      return 0;
+    }
+
+    // Decoded bitmaps are RGBA: 4 bytes per pixel.
+    return image.width * image.height * 4;
   }
 
   /// Drops the entries of [tabIds], tabs that have closed (see `TabStates`).
