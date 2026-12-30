@@ -23,6 +23,7 @@ import 'dart:ui';
 import 'package:nullability/nullability.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:weblibre/core/uuid.dart';
+import 'package:weblibre/features/geckoview/features/browser/domain/services/browser_data.dart';
 import 'package:weblibre/features/geckoview/features/tabs/data/models/container_data.dart';
 import 'package:weblibre/features/geckoview/features/tabs/data/models/site_assignment.dart';
 import 'package:weblibre/features/geckoview/features/tabs/data/providers.dart';
@@ -144,13 +145,29 @@ class ContainerRepository extends _$ContainerRepository {
   }
 
   Future<void> deleteContainer(String id) async {
+    // Read the container before its row goes: its contextual identity is
+    // what keys the Gecko-side data this deletion has to clean up.
+    final container = await getContainerData(id);
+
     // Off the recently closed list: reopened, they would come back outside
     // any container, without its proxy.
     await ref
         .read(tabDataRepositoryProvider.notifier)
         .closeContainerTabs(id, keepOffRecentlyClosed: true);
 
-    return await ref.read(tabDatabaseProvider).containerDao.deleteContainer(id);
+    await ref.read(tabDatabaseProvider).containerDao.deleteContainer(id);
+
+    // Deleting the row alone would orphan the container's cookies and
+    // site data under its context id. Clear them through the same
+    // per-context path the clear-on-exit flow uses. Best-effort (the
+    // service logs and skips a failing context): a failed clear must not
+    // resurrect the container.
+    final contextId = container?.metadata.contextualIdentity;
+    if (contextId != null) {
+      await ref
+          .read(browserDataServiceProvider.notifier)
+          .clearContainerData([contextId]);
+    }
   }
 
   Future<Set<Color>> getDistinctColors() {
