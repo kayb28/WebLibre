@@ -52,5 +52,7 @@
   "wallpaper_importErrorDecodeFailed": "That image could not be read",
   "@wallpaper_importErrorDecodeFailed": {
     "description": "Error message when the file picked as a wallpaper looks like an image but its contents could not be decoded (e.g. corrupt or unsupported format)."
-  }
+  },
+  "wallpaper_animateLabel": "Animate wallpaper",
+  "wallpaper_animateDescription": "Play animated wallpapers. Off shows a still frame; animation also pauses while the app is in the background."
 }

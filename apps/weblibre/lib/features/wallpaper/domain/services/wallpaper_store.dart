@@ -36,6 +36,13 @@ import 'package:weblibre/core/logger.dart';
 /// rather than being silently lost on restore.
 const wallpaperDirName = 'wallpapers';
 
+/// Suffix of the static first-frame sidecar kept beside an animated
+/// wallpaper, shown whenever animation is off or paused.
+const wallpaperStaticSidecarSuffix = '.static.png';
+
+String wallpaperStaticSidecarName(String fileName) =>
+    '$fileName$wallpaperStaticSidecarSuffix';
+
 /// Sources larger than this are refused outright. Well past any photo a camera
 /// produces; what it stops is a multi-hundred-megabyte file being copied into
 /// the profile (and from there into every backup archive) by accident.
@@ -155,6 +162,14 @@ class WallpaperStore {
     await part.writeAsBytes(prepared.bytes, flush: true);
     await part.rename(target.path);
 
+    final sidecar = prepared.staticSidecarBytes;
+    if (sidecar != null) {
+      final sidecarTarget = resolve(wallpaperStaticSidecarName(fileName));
+      final sidecarPart = File('${sidecarTarget.path}.part');
+      await sidecarPart.writeAsBytes(sidecar, flush: true);
+      await sidecarPart.rename(sidecarTarget.path);
+    }
+
     return fileName;
   }
 
@@ -163,10 +178,12 @@ class WallpaperStore {
     // walk out of the directory.
     if (p.basename(fileName) != fileName) return;
 
-    try {
-      await resolve(fileName).delete();
-    } on FileSystemException {
-      // Already gone is the state we wanted.
+    for (final name in [fileName, wallpaperStaticSidecarName(fileName)]) {
+      try {
+        await resolve(name).delete();
+      } on FileSystemException {
+        // Already gone is the state we wanted.
+      }
     }
   }
 
@@ -192,6 +209,13 @@ class WallpaperStore {
       // `.part` files are either an import in flight or the remains of one that
       // crashed; neither is ever referenced, so both are collected here.
       if (referenced.contains(name)) continue;
+      // A referenced wallpaper keeps its static sidecar.
+      if (name.endsWith(wallpaperStaticSidecarSuffix) &&
+          referenced.contains(
+            name.substring(0, name.length - wallpaperStaticSidecarSuffix.length),
+          )) {
+        continue;
+      }
 
       try {
         await entity.delete();
@@ -209,7 +233,14 @@ class _PreparedWallpaper {
   final Uint8List bytes;
   final String extension;
 
-  const _PreparedWallpaper({required this.bytes, required this.extension});
+  /// PNG of the first frame, when [bytes] stay animated.
+  final Uint8List? staticSidecarBytes;
+
+  const _PreparedWallpaper({
+    required this.bytes,
+    required this.extension,
+    this.staticSidecarBytes,
+  });
 }
 
 /// Decides whether [bytes] can be stored as they are, and downscales them if
@@ -236,7 +267,8 @@ Future<_PreparedWallpaper> _prepare(Uint8List bytes, String mimeType) async {
     );
 
     try {
-      if (!oversized && codec.frameCount <= 1) {
+      final animated = codec.frameCount > 1;
+      if (!oversized && !animated) {
         return _PreparedWallpaper(
           bytes: bytes,
           extension: extensionFromMime(mimeType) ?? 'img',
@@ -250,11 +282,20 @@ Future<_PreparedWallpaper> _prepare(Uint8List bytes, String mimeType) async {
         if (png == null) {
           throw StateError('Wallpaper re-encode produced no bytes');
         }
+        final pngBytes = png.buffer.asUint8List();
 
-        return _PreparedWallpaper(
-          bytes: png.buffer.asUint8List(),
-          extension: 'png',
-        );
+        // Animated and within bounds: keep the original so the opt-in
+        // animation setting can play it, plus this frame as its static
+        // sidecar. Oversized sources still flatten, animated or not.
+        if (animated && !oversized) {
+          return _PreparedWallpaper(
+            bytes: bytes,
+            extension: extensionFromMime(mimeType) ?? 'img',
+            staticSidecarBytes: pngBytes,
+          );
+        }
+
+        return _PreparedWallpaper(bytes: pngBytes, extension: 'png');
       } finally {
         frame.image.dispose();
       }

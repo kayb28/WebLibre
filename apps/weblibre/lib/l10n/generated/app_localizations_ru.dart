@@ -13486,6 +13486,12 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get wallpaper_dimLabel => 'Затемнение';
+  @override
+  String get wallpaper_animateLabel => 'Animate wallpaper';
+
+  @override
+  String get wallpaper_animateDescription =>
+      'Play animated wallpapers. Off shows a still frame; animation also pauses while the app is in the background.';
 
   @override
   String get wallpaper_dimDescription =>

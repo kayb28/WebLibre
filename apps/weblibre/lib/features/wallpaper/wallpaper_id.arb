@@ -11,5 +11,7 @@
   "wallpaper_importErrorUnreadable": "Berkas tersebut tidak dapat dibaca",
   "wallpaper_importErrorTooLarge": "Gambar tersebut terlalu besar",
   "wallpaper_importErrorNotAnImage": "Berkas tersebut bukan gambar",
-  "wallpaper_importErrorDecodeFailed": "Gambar tersebut tidak dapat dibaca"
+  "wallpaper_importErrorDecodeFailed": "Gambar tersebut tidak dapat dibaca",
+  "wallpaper_animateLabel": "Animate wallpaper",
+  "wallpaper_animateDescription": "Play animated wallpapers. Off shows a still frame; animation also pauses while the app is in the background."
 }

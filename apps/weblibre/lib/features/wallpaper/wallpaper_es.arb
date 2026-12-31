@@ -11,5 +11,7 @@
   "wallpaper_importErrorUnreadable": "No se pudo leer ese archivo",
   "wallpaper_importErrorTooLarge": "Esa imagen es demasiado grande",
   "wallpaper_importErrorNotAnImage": "Ese archivo no es una imagen",
-  "wallpaper_importErrorDecodeFailed": "No se pudo leer esa imagen"
+  "wallpaper_importErrorDecodeFailed": "No se pudo leer esa imagen",
+  "wallpaper_animateLabel": "Animar fondo",
+  "wallpaper_animateDescription": "Reproducir fondos animados. Apagado muestra un fotograma fijo; la animación también se pausa con la app en segundo plano."
 }
