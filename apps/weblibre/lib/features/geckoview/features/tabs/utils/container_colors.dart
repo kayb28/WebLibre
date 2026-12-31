@@ -102,6 +102,22 @@ class ContainerColors {
     );
   }
 
+  /// Cache of whole palettes (fork.13 chip memoization).
+  ///
+  /// A chip asks for its palette several times per build (background, side,
+  /// badge, avatar) and the chip row rebuilds on every tab-count change.
+  /// Seed schemes were already cached, but custom mode still ran the HCT
+  /// tone shift and both contrast picks on every call, and every call
+  /// rebuilt the palette object. The palette is a pure function of the
+  /// container colour, the mode, the brightness and the three app-scheme
+  /// colours it blends against, so it is memoized on exactly those inputs.
+  /// Bounded: container colours are user-picked, so the cache is cleared
+  /// rather than grown without limit.
+  static final Map<(int, bool, Brightness, int, int, int),
+      ContainerColorPalette> _paletteCache = {};
+
+  static const int _paletteCacheLimit = 128;
+
   static ContainerColorPalette palette(
     BuildContext context,
     Color color, {
@@ -110,6 +126,22 @@ class ContainerColors {
     final theme = Theme.of(context);
     final appScheme = theme.colorScheme;
     final fullColor = fullOpacity(color);
+
+    final cacheKey = (
+      fullColor.toARGB32(),
+      useCustomColor,
+      theme.brightness,
+      appScheme.surfaceContainer.toARGB32(),
+      appScheme.surfaceContainerHighest.toARGB32(),
+      appScheme.onSurfaceVariant.toARGB32(),
+    );
+    final cached = _paletteCache[cacheKey];
+    if (cached != null) {
+      return cached;
+    }
+    if (_paletteCache.length >= _paletteCacheLimit) {
+      _paletteCache.clear();
+    }
 
     final seedScheme = useCustomColor
         ? null
@@ -138,7 +170,7 @@ class ContainerColors {
     );
     final outlineColor = accentColor.withValues(alpha: outlineBorderAlpha);
 
-    return ContainerColorPalette(
+    final result = ContainerColorPalette(
       accentColor: accentColor,
       onAccentColor: onAccentColor,
       containerColor: containerColor,
@@ -159,6 +191,8 @@ class ContainerColors {
       avatarBackgroundColor: surfaceHighColor,
       avatarForegroundColor: accentColor,
     );
+    _paletteCache[cacheKey] = result;
+    return result;
   }
 
   /// Returns the full opacity version of a container color.
