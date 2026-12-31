@@ -465,6 +465,10 @@ class GeneralSettings with FastEquatable {
   /// colours directly on top of the image, so in a light theme the image has to
   /// be washed *lighter* for those to stay readable.
   final double homeWallpaperDim;
+
+  /// Opt-in: animate an animated home wallpaper. Off by default; when off
+  /// (or the app is not resumed) the static sidecar frame is shown instead.
+  final bool homeWallpaperAnimationEnabled;
   @JsonKey(name: 'defaultCreateTabType')
   final TabType storedDefaultCreateTabType;
   final TabDirection tabListDirection;
@@ -759,6 +763,7 @@ class GeneralSettings with FastEquatable {
     required this.homeWallpaperFile,
     required this.homeWallpaperBlur,
     required this.homeWallpaperDim,
+    required this.homeWallpaperAnimationEnabled,
     required this.storedDefaultCreateTabType,
     required this.tabListDirection,
     required this.tabBarDirection,
@@ -865,6 +870,7 @@ class GeneralSettings with FastEquatable {
     this.homeWallpaperFile,
     double? homeWallpaperBlur,
     double? homeWallpaperDim,
+    bool? homeWallpaperAnimationEnabled,
     TabType? storedDefaultCreateTabType,
     TabDirection? tabListDirection,
     TabDirection? tabBarDirection,
@@ -979,6 +985,8 @@ class GeneralSettings with FastEquatable {
          0,
          maxHomeWallpaperDim,
        ),
+       homeWallpaperAnimationEnabled =
+           homeWallpaperAnimationEnabled ?? false,
        storedDefaultCreateTabType =
            storedDefaultCreateTabType ?? TabType.regular,
        tabListDirection = tabListDirection ?? TabDirection.newestFirst,
@@ -1541,6 +1549,7 @@ class GeneralSettings with FastEquatable {
     homeWallpaperFile,
     homeWallpaperBlur,
     homeWallpaperDim,
+    homeWallpaperAnimationEnabled,
     storedDefaultCreateTabType,
     tabListDirection,
     tabBarDirection,

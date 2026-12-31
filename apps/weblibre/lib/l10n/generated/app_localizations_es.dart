@@ -13479,6 +13479,12 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get wallpaper_dimLabel => 'Atenuación';
+  @override
+  String get wallpaper_animateLabel => 'Animar fondo';
+
+  @override
+  String get wallpaper_animateDescription =>
+      'Reproducir fondos animados. Apagado muestra un fotograma fijo; la animación también se pausa con la app en segundo plano.';
 
   @override
   String get wallpaper_dimDescription =>

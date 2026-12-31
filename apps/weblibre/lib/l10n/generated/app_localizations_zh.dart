@@ -12191,6 +12191,12 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get wallpaper_dimLabel => '调暗';
+  @override
+  String get wallpaper_animateLabel => 'Animate wallpaper';
+
+  @override
+  String get wallpaper_animateDescription =>
+      'Play animated wallpapers. Off shows a still frame; animation also pauses while the app is in the background.';
 
   @override
   String get wallpaper_dimDescription => '调暗会将图片融入应用背景，使页面文字在浅色和深色主题下都清晰可读。';

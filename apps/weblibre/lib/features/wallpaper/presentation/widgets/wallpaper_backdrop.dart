@@ -112,16 +112,59 @@ class WallpaperBackdrop extends StatelessWidget {
   }
 }
 
-class _WallpaperLayer extends StatelessWidget {
+class _WallpaperLayer extends StatefulWidget {
   final HomeWallpaper wallpaper;
   final Alignment? screenAnchor;
 
   const _WallpaperLayer({required this.wallpaper, this.screenAnchor});
 
   @override
+  State<_WallpaperLayer> createState() => _WallpaperLayerState();
+}
+
+class _WallpaperLayerState extends State<_WallpaperLayer>
+    with WidgetsBindingObserver {
+  bool _resumed = true;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _resumed =
+        WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed;
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    // Pause: any non-resumed state swaps the animated file for its static
+    // sidecar, so a backgrounded home surface never keeps decoding frames.
+    final resumed = state == AppLifecycleState.resumed;
+    if (resumed != _resumed) setState(() => _resumed = resumed);
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final wallpaper = widget.wallpaper;
+    final screenAnchor = widget.screenAnchor;
     final colorScheme = Theme.of(context).colorScheme;
     final mediaQuery = MediaQuery.of(context);
+
+    final playAnimation =
+        wallpaper.animationEnabled &&
+        _resumed &&
+        !mediaQuery.disableAnimations &&
+        TickerMode.valuesOf(context).enabled;
+    final staticFile = wallpaper.staticFile;
+    final shownFile =
+        !playAnimation && staticFile != null && staticFile.existsSync()
+        ? staticFile
+        : wallpaper.file;
 
     // Decode to the width it is drawn at rather than the file's own: a phone
     // wallpaper is routinely a camera photo several times the size of the
@@ -136,7 +179,7 @@ class _WallpaperLayer extends StatelessWidget {
 
     Widget image = Image(
       image: ResizeImage(
-        FileImage(wallpaper.file),
+        FileImage(shownFile),
         width: decodeWidth,
         allowUpscaling: false,
       ),
@@ -181,7 +224,6 @@ class _WallpaperLayer extends StatelessWidget {
       ],
     );
 
-    final screenAnchor = this.screenAnchor;
     if (screenAnchor == null) return layer;
 
     // Laid out at the screen's size whatever box this got, so the cover fit is

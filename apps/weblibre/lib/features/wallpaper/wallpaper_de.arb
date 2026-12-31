@@ -11,5 +11,7 @@
   "wallpaper_importErrorUnreadable": "Die Datei konnte nicht gelesen werden",
   "wallpaper_importErrorTooLarge": "Das Bild ist zu groß",
   "wallpaper_importErrorNotAnImage": "Die Datei ist kein Bild",
-  "wallpaper_importErrorDecodeFailed": "Das Bild konnte nicht gelesen werden"
+  "wallpaper_importErrorDecodeFailed": "Das Bild konnte nicht gelesen werden",
+  "wallpaper_animateLabel": "Animate wallpaper",
+  "wallpaper_animateDescription": "Play animated wallpapers. Off shows a still frame; animation also pauses while the app is in the background."
 }

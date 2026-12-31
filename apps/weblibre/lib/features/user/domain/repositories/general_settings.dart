@@ -154,6 +154,7 @@ const generalSettingColumnTypes = <String, DriftSqlType>{
   'homeWallpaperFile': DriftSqlType.string,
   'homeWallpaperBlur': DriftSqlType.double,
   'homeWallpaperDim': DriftSqlType.double,
+  'homeWallpaperAnimationEnabled': DriftSqlType.bool,
   'globalDesktopMode': DriftSqlType.bool,
   'unmountGeckoViewOffRoute': DriftSqlType.bool,
 };

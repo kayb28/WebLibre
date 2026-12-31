@@ -27,6 +27,12 @@ final _pngBytes = base64Decode(
   'AQDJ/pLvAAAAAElFTkSuQmCC',
 );
 
+/// A 2x2 two-frame GIF.
+final _gifBytes = base64Decode(
+  'R0lGODlhAgACAIEAAP8AAAAAAAAAAAAAACH/C05FVFNDQVBFMi4wAwEAAAAh+QQACgAAACwA'
+  'AAAAAgACAAAIBgABCAQQEAAh+QQBCgABACwAAAAAAgACAIEAAP8AAAAAAAAAAAAIBgABCAQQEAA7',
+);
+
 void main() {
   // The import path decodes through dart:ui, which needs a binding.
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -128,6 +134,33 @@ void main() {
 
     test('is a no-op before anything has been imported', () async {
       expect(await store.deleteUnreferenced({'anything.png'}), 0);
+    });
+  });
+
+  group('animated', () {
+    test('keeps the original plus a static sidecar', () async {
+      final source = writeSource('anim.gif', _gifBytes);
+
+      final fileName = await store.import(source.path);
+
+      expect(store.resolve(fileName).readAsBytesSync(), _gifBytes);
+      expect(
+        store.resolve(wallpaperStaticSidecarName(fileName)).existsSync(),
+        isTrue,
+      );
+    });
+
+    test('sweep keeps the sidecar of a referenced wallpaper', () async {
+      final source = writeSource('anim.gif', _gifBytes);
+      final fileName = await store.import(source.path);
+
+      expect(await store.deleteUnreferenced({fileName}), 0);
+      expect(
+        store.resolve(wallpaperStaticSidecarName(fileName)).existsSync(),
+        isTrue,
+      );
+
+      expect(await store.deleteUnreferenced({}), 2);
     });
   });
 

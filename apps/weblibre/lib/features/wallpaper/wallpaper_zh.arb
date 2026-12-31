@@ -11,5 +11,7 @@
   "wallpaper_importErrorUnreadable": "无法读取该文件",
   "wallpaper_importErrorTooLarge": "该图片过大",
   "wallpaper_importErrorNotAnImage": "该文件不是图片",
-  "wallpaper_importErrorDecodeFailed": "无法读取该图片"
+  "wallpaper_importErrorDecodeFailed": "无法读取该图片",
+  "wallpaper_animateLabel": "Animate wallpaper",
+  "wallpaper_animateDescription": "Play animated wallpapers. Off shows a still frame; animation also pauses while the app is in the background."
 }

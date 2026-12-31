@@ -21902,6 +21902,12 @@ abstract class AppLocalizations {
   /// **'Dim'**
   String get wallpaper_dimLabel;
 
+  /// Label of the opt-in switch that plays animated home wallpapers.
+  String get wallpaper_animateLabel;
+
+  /// Help text under the animated wallpaper switch.
+  String get wallpaper_animateDescription;
+
   /// Help text under the wallpaper dim slider explaining why the image is dimmed.
   ///
   /// In en, this message translates to:

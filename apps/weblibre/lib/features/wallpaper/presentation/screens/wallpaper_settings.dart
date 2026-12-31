@@ -75,6 +75,17 @@ class WallpaperSettingsScreen extends ConsumerWidget {
                   await save((s) => s.copyWith.homeWallpaperDim(value));
                 },
               ),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: Text(l10n.wallpaper_animateLabel),
+                subtitle: Text(l10n.wallpaper_animateDescription),
+                value: settings.homeWallpaperAnimationEnabled,
+                onChanged: (value) async {
+                  await save(
+                    (s) => s.copyWith.homeWallpaperAnimationEnabled(value),
+                  );
+                },
+              ),
             ],
           ),
         ),

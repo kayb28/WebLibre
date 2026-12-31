@@ -74,6 +74,9 @@ abstract class _$GeneralSettingsCWProxy {
   GeneralSettings homeWallpaperBlur(double homeWallpaperBlur);
 
   GeneralSettings homeWallpaperDim(double homeWallpaperDim);
+  GeneralSettings homeWallpaperAnimationEnabled(
+    bool homeWallpaperAnimationEnabled,
+  );
 
   GeneralSettings storedDefaultCreateTabType(
     TabType storedDefaultCreateTabType,
@@ -299,6 +302,7 @@ abstract class _$GeneralSettingsCWProxy {
     String? homeWallpaperFile,
     double homeWallpaperBlur,
     double homeWallpaperDim,
+    bool homeWallpaperAnimationEnabled,
     TabType storedDefaultCreateTabType,
     TabDirection tabListDirection,
     TabDirection tabBarDirection,
@@ -502,6 +506,10 @@ class _$GeneralSettingsCWProxyImpl implements _$GeneralSettingsCWProxy {
   @override
   GeneralSettings homeWallpaperDim(double homeWallpaperDim) =>
       call(homeWallpaperDim: homeWallpaperDim);
+  @override
+  GeneralSettings homeWallpaperAnimationEnabled(
+    bool homeWallpaperAnimationEnabled,
+  ) => call(homeWallpaperAnimationEnabled: homeWallpaperAnimationEnabled);
 
   @override
   GeneralSettings storedDefaultCreateTabType(
@@ -870,6 +878,7 @@ class _$GeneralSettingsCWProxyImpl implements _$GeneralSettingsCWProxy {
     Object? homeWallpaperFile = const $CopyWithPlaceholder(),
     Object? homeWallpaperBlur = const $CopyWithPlaceholder(),
     Object? homeWallpaperDim = const $CopyWithPlaceholder(),
+    Object? homeWallpaperAnimationEnabled = const $CopyWithPlaceholder(),
     Object? storedDefaultCreateTabType = const $CopyWithPlaceholder(),
     Object? tabListDirection = const $CopyWithPlaceholder(),
     Object? tabBarDirection = const $CopyWithPlaceholder(),
@@ -1110,6 +1119,12 @@ class _$GeneralSettingsCWProxyImpl implements _$GeneralSettingsCWProxy {
           ? _value.homeWallpaperDim
           // ignore: cast_nullable_to_non_nullable
           : homeWallpaperDim as double,
+      homeWallpaperAnimationEnabled:
+          homeWallpaperAnimationEnabled == const $CopyWithPlaceholder() ||
+              homeWallpaperAnimationEnabled == null
+          ? _value.homeWallpaperAnimationEnabled
+          // ignore: cast_nullable_to_non_nullable
+          : homeWallpaperAnimationEnabled as bool,
       storedDefaultCreateTabType:
           storedDefaultCreateTabType == const $CopyWithPlaceholder() ||
               storedDefaultCreateTabType == null
@@ -1615,6 +1630,8 @@ GeneralSettings _$GeneralSettingsFromJson(
   homeWallpaperFile: json['homeWallpaperFile'] as String?,
   homeWallpaperBlur: (json['homeWallpaperBlur'] as num?)?.toDouble(),
   homeWallpaperDim: (json['homeWallpaperDim'] as num?)?.toDouble(),
+  homeWallpaperAnimationEnabled:
+      json['homeWallpaperAnimationEnabled'] as bool?,
   storedDefaultCreateTabType: $enumDecodeNullable(
     _$TabTypeEnumMap,
     json['defaultCreateTabType'],
@@ -1812,6 +1829,7 @@ Map<String, dynamic> _$GeneralSettingsToJson(
   'homeWallpaperFile': instance.homeWallpaperFile,
   'homeWallpaperBlur': instance.homeWallpaperBlur,
   'homeWallpaperDim': instance.homeWallpaperDim,
+  'homeWallpaperAnimationEnabled': instance.homeWallpaperAnimationEnabled,
   'defaultCreateTabType':
       _$TabTypeEnumMap[instance.storedDefaultCreateTabType]!,
   'tabListDirection': _$TabDirectionEnumMap[instance.tabListDirection]!,

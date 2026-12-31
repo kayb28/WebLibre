@@ -110,6 +110,8 @@ HomeWallpaper? resolveHomeWallpaper({
       file: store.resolve(override.file),
       blur: override.blur ?? settings.homeWallpaperBlur,
       dim: override.dim ?? settings.homeWallpaperDim,
+      staticFile: store.resolve(wallpaperStaticSidecarName(override.file)),
+      animationEnabled: settings.homeWallpaperAnimationEnabled,
     );
   }
 
@@ -120,5 +122,7 @@ HomeWallpaper? resolveHomeWallpaper({
     file: store.resolve(profileFile),
     blur: settings.homeWallpaperBlur,
     dim: settings.homeWallpaperDim,
+    staticFile: store.resolve(wallpaperStaticSidecarName(profileFile)),
+    animationEnabled: settings.homeWallpaperAnimationEnabled,
   );
 }

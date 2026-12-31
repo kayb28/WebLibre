@@ -74,8 +74,26 @@ class HomeWallpaper with FastEquatable {
   /// [maxHomeWallpaperDim].
   final double dim;
 
-  HomeWallpaper({required this.file, required this.blur, required this.dim});
+  /// Static first-frame sidecar beside [file], when it is animated.
+  final File? staticFile;
+
+  /// Opt-in: play the animation. Off shows [staticFile] instead.
+  final bool animationEnabled;
+
+  HomeWallpaper({
+    required this.file,
+    required this.blur,
+    required this.dim,
+    this.staticFile,
+    this.animationEnabled = false,
+  });
 
   @override
-  List<Object?> get hashParameters => [file.path, blur, dim];
+  List<Object?> get hashParameters => [
+    file.path,
+    blur,
+    dim,
+    staticFile?.path,
+    animationEnabled,
+  ];
 }
