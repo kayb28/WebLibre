@@ -463,11 +463,23 @@ class ContainerChips extends HookConsumerWidget {
     return containersAsync.when(
       skipLoadingOnReload: true,
       data: (containers) {
+        // SelectableChips keys every chip by container id, so a duplicated
+        // id (corrupt restore/import) would crash the row with a duplicate
+        // key error. Keep the first of each id and say so in the log
+        // instead of hiding the corruption silently.
+        final seenIds = <String>{};
+        final uniqueContainers = containers.where((container) {
+          if (seenIds.add(container.id)) {
+            return true;
+          }
+          logger.w('Duplicate container id in chip row: ${container.id}');
+          return false;
+        }).toList();
         final availableContainers =
             containerFilter.mapNotNull(
-              (filter) => containers.where(filter).toList(),
+              (filter) => uniqueContainers.where(filter).toList(),
             ) ??
-            containers;
+            uniqueContainers;
         final enableContainerReorder =
             enableDragAndDrop &&
             containerFilter == null &&
